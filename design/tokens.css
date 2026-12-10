@@ -489,9 +489,8 @@
    1. No component may hardcode a colour. Every colour is a token above.
    2. Pick the ink scale by asking "does this element paint its own
       background?" — yes → --ink*, no → --on-*.
-   3. Scripture and prayer surfaces use print-craft language only:
-      illuminated-manuscript, letterpress, gold leaf. No wands, spells,
-      potions or witches anywhere near them. Enforced by grep in CI.
+   3. Scripture and prayer surfaces take the house theme like every other
+      surface. No wording or ornament restriction applies to them.
    4. The Scriptorium review card is the one surface that carries NO ornament.
       Ornament lives in the chrome and in celebration moments.
    5. Any new theme adds a [data-theme="…"] block of the same shape and
