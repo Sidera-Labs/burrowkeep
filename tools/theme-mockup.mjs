@@ -181,6 +181,12 @@ function derive(p) {
   v['candle'] = p.onAccent;
   v['candle-halo'] = rgba(p.onAccent, 0.28);
   v['wash'] = rgba(p.onAccent, 0.16);
+  // Disabled controls and the parchment stain follow the theme instead of
+  // inheriting the base parchment tan.
+  v['disabled-bg'] = mix(p.surface, '#000000', 0.12);
+  v['disabled-ink'] = fit(p.ink, p.surface, [v['disabled-bg']], 0.4);
+  v['disabled-line'] = mix(p.goldInk, p.ink, 0.15);
+  v['parch-stain'] = rgba(p.goldInk, 0.08);
   return v;
 }
 
@@ -191,6 +197,9 @@ const TEST_PAIRS = [
   ['on-bg-2', 'bg-2'], ['on-bg-3', 'bg'], ['disabled-ink', 'disabled-bg'],
 ];
 const PAIRS = [...TEST_PAIRS, ['accent-ink', 'surface'], ['on-accent', 'bg'], ['on-ok', 'bg']];
+// test/owlery-care.test.ts: ink at 0.55 opacity must still read at 3:1 on
+// surface and surface-2.
+const DIMMED = ['surface', 'surface-2'];
 
 const report = {};
 const blocks = [];
@@ -198,10 +207,16 @@ for (const t of THEMES) {
   const vars = {};
   if (t.palette) {
     const v = derive(t.palette);
-    report[t.id] = PAIRS.map(([a, b]) => {
-      const r = contrast(v[a], v[b]);
-      return { pair: `${a} on ${b}`, ratio: Number(r.toFixed(2)), pass: r >= 4.5 };
-    });
+    report[t.id] = [
+      ...PAIRS.map(([a, b]) => {
+        const r = contrast(v[a], v[b]);
+        return { pair: `${a} on ${b}`, ratio: Number(r.toFixed(2)), pass: r >= 4.5 };
+      }),
+      ...DIMMED.map((b) => {
+        const r = contrast(mix(v[b], v.ink, 0.55), v[b]);
+        return { pair: `ink@0.55 on ${b} (>= 3)`, ratio: Number(r.toFixed(2)), pass: r >= 3 };
+      }),
+    ];
     Object.assign(vars, v);
   }
   if (t.orn) Object.assign(vars, t.orn);
@@ -237,8 +252,6 @@ const SYMBOLS = `
   <symbol id="star" viewBox="0 0 24 24"><polygon points="${star(12, 12, 11)}"/></symbol>
   <symbol id="burst" viewBox="0 0 100 100"><g stroke-width="3" stroke-linecap="round" style="stroke:currentColor;fill:currentColor">${burstLines}</g></symbol>
   <symbol id="cross" viewBox="0 0 20 28"><rect x="8" y="0" width="4" height="28" rx="1"/><rect x="1" y="7" width="18" height="4" rx="1"/></symbol>
-  <symbol id="fleuron" viewBox="0 0 24 24"><path d="M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3z"/><circle cx="12" cy="12" r="2.2" style="fill:var(--surface)"/></symbol>
-  <symbol id="holly" viewBox="0 0 40 28"><path d="M2 14c5-8 9-1 12-8 3 7 7 0 6 8-5 1-3 7-9 6 0-5-6-2-9-6z" style="fill:var(--orn-2)"/><path d="M38 14c-5-8-9-1-12-8-3 7-7 0-6 8 5 1 3 7 9 6 0-5 6-2 9-6z" style="fill:var(--orn-2)"/><circle cx="17" cy="17" r="4" style="fill:var(--orn-1)"/><circle cx="23" cy="17" r="4" style="fill:var(--orn-1)"/><circle cx="20" cy="12" r="4" style="fill:var(--orn-1)"/></symbol>
   <symbol id="pow" viewBox="0 0 100 100"><polygon points="${star(50, 50, 50, 34, 12)}"/></symbol>
   <symbol id="vineleaf" viewBox="0 0 20 14"><path d="M1 7C5 0 14 0 19 7 14 14 5 14 1 7z"/></symbol>
   <symbol id="flower" viewBox="0 0 16 16"><circle cx="8" cy="3.5" r="3.2"/><circle cx="12.5" cy="8" r="3.2"/><circle cx="8" cy="12.5" r="3.2"/><circle cx="3.5" cy="8" r="3.2"/><circle cx="8" cy="8" r="2.6" style="fill:var(--orn-4)"/></symbol>
@@ -253,7 +266,8 @@ const SYMBOLS = `
 // ---- ornament per theme ---------------------------------------------------
 // Ground ornament sits behind the cards (z 1), so it shows in the header band,
 // the gutters, the margins and the strip under the doors. Frieze ornament sits
-// in the 26 px top margin above the header. Door art lives inside each door.
+// in the 26 px top margin above the header (see BAND). Door art lives inside
+// each door.
 const W = 1920, H = 1080;
 
 function fallers(sym, n, cls, sizes) {
@@ -270,51 +284,61 @@ function fallers(sym, n, cls, sizes) {
   return out;
 }
 
-function bunting(width, y, n) {
-  let path = `<path d="M0 ${y} Q ${width / 4} ${y + 14} ${width / 2} ${y} T ${width} ${y}" class="wire"/>`;
+// Every frieze fits the 26 px band above the header (the header starts at
+// y 26), so nothing in it can overlap header text. The wire is a row of
+// quadratic swags; each item hangs from the wire's real height at its x.
+const BAND = 26;
+function swag(width, y, n, dip) {
+  let d = `M0 ${y}`;
+  for (let k = 0; k < n; k++) {
+    const x0 = (k * width) / n, x1 = ((k + 1) * width) / n;
+    d += ` Q ${((x0 + x1) / 2).toFixed(1)} ${y + dip} ${x1.toFixed(1)} ${y}`;
+  }
+  // Height of the wire at x: a quadratic with its control at the swag middle.
+  const at = (x) => {
+    const u = (x / (width / n)) % 1;
+    return y + 2 * u * (1 - u) * dip;
+  };
+  return { d, at };
+}
+const band = (width, body) => `<svg class="frieze" viewBox="0 0 ${width} ${BAND}" style="width:${width}px;height:${BAND}px">${body}</svg>`;
+
+function bunting(width, n) {
+  const w = swag(width, 1, Math.max(2, Math.round(width / 480)), 8);
   let flags = '';
   for (let i = 0; i < n; i++) {
-    const x = (i + 0.5) * (width / n);
-    const t = x / width;
-    const sag = Math.sin(t * Math.PI * 2) * 7 + 7; // follows the wire's two swags
-    const yy = y + sag * (t < 0.5 ? 1 : 1);
-    flags += `<polygon class="f${i % 3}" points="${(x - 13).toFixed(1)},${yy.toFixed(1)} ${(x + 13).toFixed(1)},${yy.toFixed(1)} ${x.toFixed(1)},${(yy + 22).toFixed(1)}"/>`;
+    const x = (i + 0.5) * (width / n), yy = w.at(x);
+    flags += `<polygon class="f${i % 3}" points="${(x - 11).toFixed(1)},${yy.toFixed(1)} ${(x + 11).toFixed(1)},${yy.toFixed(1)} ${x.toFixed(1)},${(yy + 16).toFixed(1)}"/>`;
   }
-  return `<svg class="frieze" viewBox="0 0 ${width} 40" style="width:${width}px;height:40px">${path}${flags}</svg>`;
+  return band(width, `<path d="${w.d}" class="wire"/>${flags}`);
 }
 
-function lights(width, y, n) {
+function lights(width, n) {
+  const w = swag(width, 2, Math.max(2, Math.round(width / 320)), 8);
   let bulbs = '';
   for (let i = 0; i < n; i++) {
-    const x = (i + 0.5) * (width / n);
-    const t = x / width;
-    const yy = y + Math.abs(Math.sin(t * Math.PI * 6)) * 10;
-    bulbs += `<g class="bulb b${i % 6}" style="animation-delay:${-(i % 7) * 0.45}s"><rect x="${(x - 3).toFixed(1)}" y="${(yy - 2).toFixed(1)}" width="6" height="5" class="cap"/><ellipse cx="${x.toFixed(1)}" cy="${(yy + 9).toFixed(1)}" rx="5.5" ry="8"/></g>`;
+    const x = (i + 0.5) * (width / n), yy = w.at(x);
+    bulbs += `<g class="bulb b${i % 6}" style="animation-delay:${-(i % 7) * 0.45}s"><rect x="${(x - 2.5).toFixed(1)}" y="${(yy - 1).toFixed(1)}" width="5" height="4" class="cap"/><ellipse cx="${x.toFixed(1)}" cy="${(yy + 8.5).toFixed(1)}" rx="4.5" ry="6"/></g>`;
   }
-  let d = `M0 ${y}`;
-  for (let k = 0; k < 6; k++) {
-    const x0 = (k * width) / 6, x1 = ((k + 1) * width) / 6;
-    d += ` Q ${(x0 + x1) / 2} ${y + 20} ${x1} ${y}`;
-  }
-  return `<svg class="frieze" viewBox="0 0 ${width} 44" style="width:${width}px;height:44px"><path d="${d}" class="wire"/>${bulbs}</svg>`;
+  return band(width, `<path d="${w.d}" class="wire"/>${bulbs}`);
 }
 
-function vine(width, y) {
+function vine(width) {
+  const y = 12, segs = Math.max(4, Math.round(width / 80));
   let d = `M0 ${y}`;
-  const segs = 24;
   for (let k = 0; k < segs; k++) {
     const x0 = (k * width) / segs, x1 = ((k + 1) * width) / segs;
-    d += ` Q ${(x0 + x1) / 2} ${y + (k % 2 ? -9 : 9)} ${x1} ${y}`;
+    d += ` Q ${((x0 + x1) / 2).toFixed(1)} ${y + (k % 2 ? -6 : 6)} ${x1.toFixed(1)} ${y}`;
   }
   let leaves = '';
   for (let k = 0; k < segs * 2; k++) {
     const x = (k + 0.5) * (width / (segs * 2));
     const up = k % 2 === 0;
     leaves += k % 7 === 3
-      ? `<use href="#flower" class="fl" x="${(x - 7).toFixed(1)}" y="${up ? y - 17 : y + 3}" width="14" height="14"/>`
-      : `<use href="#vineleaf" class="vl" x="${(x - 9).toFixed(1)}" y="${up ? y - 15 : y + 3}" width="18" height="12" transform="rotate(${up ? -20 : 20} ${x.toFixed(1)} ${y})"/>`;
+      ? `<use href="#flower" class="fl" x="${(x - 5.5).toFixed(1)}" y="${up ? y - 12 : y + 1}" width="11" height="11"/>`
+      : `<use href="#vineleaf" class="vl" x="${(x - 7).toFixed(1)}" y="${up ? y - 11 : y + 2}" width="14" height="9" transform="rotate(${up ? -20 : 20} ${x.toFixed(1)} ${y})"/>`;
   }
-  return `<svg class="frieze" viewBox="0 0 ${width} 40" style="width:${width}px;height:40px"><path d="${d}" class="wire"/>${leaves}</svg>`;
+  return band(width, `<path d="${d}" class="wire"/>${leaves}`);
 }
 
 function fence(width, h) {
@@ -356,7 +380,7 @@ function wallOrnament(id) {
   switch (id) {
     case 'peanuts':
       return {
-        ground: `<div class="dusk"></div><div class="halftone"></div><div class="zigzag"></div>${fallers('leaf', 34, 'faller leaf', [18, 34])}${pumpkins()}`,
+        ground: `<div class="dusk"></div><div class="halftone"></div><div class="scallop"></div>${fallers('leaf', 34, 'faller leaf', [18, 34])}${pumpkins()}`,
         frieze: '',
       };
     case 'christ':
@@ -372,12 +396,12 @@ function wallOrnament(id) {
           <svg class="fw fw3" style="left:520px;top:86px;width:40px;height:44px"><use href="#burst"/></svg>
           <svg class="fw fw1" style="left:4px;top:1042px;width:36px;height:36px"><use href="#burst"/></svg>
           <svg class="fw fw2" style="left:1880px;top:1042px;width:36px;height:36px"><use href="#burst"/></svg>`,
-        frieze: bunting(W, 2, 64),
+        frieze: bunting(W, 64),
       };
     case 'christmas':
       return {
         ground: `${fallers(null, 70, 'faller snow', [4, 9])}<div class="snowbank"></div>`,
-        frieze: lights(W, 4, 72),
+        frieze: lights(W, 72),
       };
     case 'superhero':
       return {
@@ -390,7 +414,7 @@ function wallOrnament(id) {
     case 'pickles':
       return {
         ground: `<div class="gingham"></div>${fence(W, 40)}`,
-        frieze: vine(W, 14),
+        frieze: vine(W),
       };
     default:
       return { ground: '', frieze: '' };
@@ -399,12 +423,12 @@ function wallOrnament(id) {
 
 function phoneOrnament(id) {
   switch (id) {
-    case 'peanuts': return `<div class="halftone"></div><div class="zigzag p"></div>${fallers('leaf', 10, 'faller leaf', [14, 24])}`;
+    case 'peanuts': return `<div class="halftone"></div><div class="scallop p"></div>${fallers('leaf', 10, 'faller leaf', [14, 24])}`;
     case 'christ': return `<div class="glass"></div><div class="rays p"></div>`;
-    case 'usa': return `<div class="stripes"></div>${bunting(390, 2, 14)}${stars(14, 390, 780, 580)}`;
-    case 'christmas': return `${lights(390, 4, 16)}${fallers(null, 22, 'faller snow', [4, 8])}`;
+    case 'usa': return `<div class="stripes"></div>${bunting(390, 14)}${stars(14, 390, 780, 580)}`;
+    case 'christmas': return `${lights(390, 16)}${fallers(null, 22, 'faller snow', [4, 8])}`;
     case 'superhero': return `<div class="speed"></div><div class="halftone"></div>`;
-    case 'pickles': return `<div class="gingham"></div>${vine(390, 14)}`;
+    case 'pickles': return `<div class="gingham"></div>${vine(390)}`;
     default: return '';
   }
 }
@@ -515,7 +539,7 @@ body { padding: 16px; font-family: var(--wall-serif); }
     repeating-linear-gradient(-45deg, var(--wall-speck-3) 0 1px, transparent 1px 46px),
     var(--bg); }
 .ground, .frieze-row { position: absolute; inset: 0; pointer-events: none; z-index: 1; overflow: clip; contain: paint; }
-.frieze-row { z-index: 4; height: 44px; }
+.frieze-row { z-index: 4; height: 26px; }
 .ground > *, .frieze-row > * { position: absolute; }
 .stage svg { overflow: visible; }
 
@@ -640,16 +664,13 @@ body { padding: 16px; font-family: var(--wall-serif); }
    ===================================================================== */
 [data-theme="peanuts"] .halftone { inset: 0; background: radial-gradient(var(--orn-5) 1.6px, transparent 2.2px) 0 0 / 14px 14px;
   -webkit-mask-image: linear-gradient(180deg, #000, transparent 70%); mask-image: linear-gradient(180deg, #000, transparent 70%); }
-[data-theme="peanuts"] .zigzag { left: 0; right: 0; top: 136px; height: 12px;
+[data-theme="peanuts"] .scallop { left: 0; right: 0; top: 133px; height: 16px;
   background:
-    linear-gradient(135deg, var(--orn-4) 25%, transparent 25%) -12px 0 / 24px 16px,
-    linear-gradient(225deg, var(--orn-4) 25%, transparent 25%) -12px 0 / 24px 16px,
-    linear-gradient(315deg, var(--orn-4) 25%, transparent 25%) 0 0 / 24px 16px,
-    linear-gradient(45deg, var(--orn-4) 25%, transparent 25%) 0 0 / 24px 16px,
-    var(--orn-6); }
+    radial-gradient(circle at 50% 0, var(--orn-6) 0 8px, var(--orn-4) 8.5px 10px, transparent 10.5px) 0 3px / 22px 13px repeat-x,
+    linear-gradient(var(--orn-1), var(--orn-1)) 0 0 / 100% 4px no-repeat; }
 [data-theme="peanuts"] .dusk { left: 0; right: 0; bottom: 0; height: 420px;
   background: linear-gradient(180deg, transparent, var(--orn-dusk) 85%); }
-[data-theme="peanuts"] .zigzag.p { top: 0; height: 10px; background-size: 16px 10px; }
+[data-theme="peanuts"] .scallop.p { top: 0; }
 [data-theme="peanuts"] .leaf.t1 { fill: var(--orn-1); }
 [data-theme="peanuts"] .leaf.t2 { fill: var(--orn-2); }
 [data-theme="peanuts"] .leaf.t3 { fill: var(--orn-3); }
@@ -687,7 +708,7 @@ body { padding: 16px; font-family: var(--wall-serif); }
 [data-theme="christ"] .verse { box-shadow: 0 0 0 4px var(--wall-shade-1), inset 0 0 0 5px var(--surface), inset 0 0 0 7px var(--orn-1), 0 0 46px 8px var(--orn-5), 0 0 22px var(--orn-1); }
 [data-theme="christ"] .verse .vtext::first-letter { float: left; font: 700 64px/0.9 var(--wall-serif); font-style: normal; color: var(--accent-ink);
   margin: 4px 10px 0 0; padding: 4px 8px 2px; border: 2px solid var(--orn-1); background: var(--surface-2); }
-[data-theme="christ"] .door-art { opacity: .2; -webkit-mask-image: linear-gradient(90deg, #000, transparent 45%, transparent 75%, #000); mask-image: linear-gradient(90deg, #000 0 8%, transparent 40%, transparent 70%, #000);
+[data-theme="christ"] .door-art { opacity: .2; -webkit-mask-image: linear-gradient(90deg, #000 0 8%, transparent 40%, transparent 70%, #000); mask-image: linear-gradient(90deg, #000 0 8%, transparent 40%, transparent 70%, #000);
   background:
     linear-gradient(45deg, transparent 47%, var(--bg-2) 47% 53%, transparent 53%) 0 0 / 46px 46px,
     linear-gradient(-45deg, transparent 47%, var(--bg-2) 47% 53%, transparent 53%) 0 0 / 46px 46px,
@@ -700,8 +721,7 @@ body { padding: 16px; font-family: var(--wall-serif); }
    USA (July): bunting, stars and fireworks
    ===================================================================== */
 [data-theme="usa"] .stripes { inset: 0; opacity: .5;
-  background: repeating-linear-gradient(180deg, transparent 0 34px, rgba(200,16,46,.0) 34px 35px),
-    repeating-linear-gradient(180deg, var(--bg) 0 38px, var(--bg-2) 38px 76px); }
+  background: repeating-linear-gradient(180deg, var(--bg) 0 38px, var(--bg-2) 38px 76px); }
 [data-theme="usa"] .twinkle { fill: var(--orn-5); }
 [data-theme="usa"] .frieze .wire { fill: none; stroke: var(--orn-4); stroke-width: 2; }
 [data-theme="usa"] .frieze .f0 { fill: var(--orn-1); }
@@ -722,7 +742,9 @@ body { padding: 16px; font-family: var(--wall-serif); }
   opacity: .22; }
 [data-theme="usa"] .door-art::before { content: ""; position: absolute; left: 0; top: 0; width: 34%; height: 54%;
   background: radial-gradient(var(--orn-5) 1.8px, transparent 2.4px) 0 0 / 18px 15px; opacity: 1; }
-[data-theme="usa"] .hdr { border-bottom: 3px solid transparent; border-image: linear-gradient(90deg, var(--orn-1) 0 33.3%, var(--orn-2) 33.3% 66.6%, var(--orn-3) 66.6%) 1; }
+[data-theme="usa"] .hdr { border-bottom-color: transparent; }
+[data-theme="usa"] .hdr::after { content: ""; position: absolute; left: 0; right: 0; bottom: -2px; height: 3px; pointer-events: none;
+  background: linear-gradient(90deg, var(--orn-1) 0 33.3%, var(--orn-2) 33.3% 66.6%, var(--orn-3) 66.6%); }
 
 /* =====================================================================
    CHRISTMAS (December): lights, snow and holly (proposed additions)
@@ -778,9 +800,9 @@ body { padding: 16px; font-family: var(--wall-serif); }
     repeating-linear-gradient(90deg, var(--orn-5) 0 24px, transparent 24px 48px); }
 [data-theme="pickles"] .frieze .wire { fill: none; stroke: var(--orn-2); stroke-width: 2.5; }
 [data-theme="pickles"] .frieze .vl { fill: var(--orn-1); }
-[data-theme="pickles"] .frieze .fl { fill: var(--onAccent, var(--on-accent)); }
+[data-theme="pickles"] .frieze .fl { fill: var(--on-accent); }
 [data-theme="pickles"] .fence { left: 0; top: 1040px; fill: var(--orn-3); opacity: .9; }
-[data-theme="pickles"] .card::before, [data-theme="pickles"] .card::after { content: ""; top: -6px; width: 84px; height: 26px; z-index: 3;
+[data-theme="pickles"] .card::before, [data-theme="pickles"] .card::after { content: ""; top: 0; width: 84px; height: 16px; z-index: 3;
   background: var(--orn-5); border: 1px solid var(--line-soft); backdrop-filter: none; }
 [data-theme="pickles"] .card::before { left: 24px; transform: rotate(-4deg); background: var(--surface-3); opacity: .85; }
 [data-theme="pickles"] .card::after { right: 24px; transform: rotate(5deg); background: var(--surface-3); opacity: .85; }
@@ -818,7 +840,7 @@ body { padding: 16px; font-family: var(--wall-serif); }
   background: var(--bg-2); border-top: 2px solid var(--line); }
 .p-nav span { flex: 1; display: flex; align-items: center; justify-content: center; font: 600 14px/1 var(--wall-serif); color: var(--on-bg); }
 .phone .frieze { top: 0; left: 0; }
-.phone[data-theme="pickles"] .card::before, .phone[data-theme="pickles"] .card::after { height: 12px; width: 56px; top: -3px; }
+.phone[data-theme="pickles"] .card::before, .phone[data-theme="pickles"] .card::after { height: 10px; width: 56px; top: 0; }
 .phone[data-theme="christ"] .card::before { left: 3px; top: 3px; }
 .phone[data-theme="christ"] .card::after { right: 3px; bottom: 3px; }
 .phone[data-theme="christ"] .card::before, .phone[data-theme="christ"] .card::after { width: 7px; height: 7px; }
@@ -858,4 +880,4 @@ if (fails.length) {
   console.error('CONTRAST FAILS:\n' + fails.join('\n'));
   process.exit(1);
 }
-console.log('all pairs >= 4.5:1');
+console.log('all checks pass (pairs >= 4.5:1, dimmed ink >= 3:1)');

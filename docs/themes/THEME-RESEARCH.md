@@ -35,8 +35,10 @@ Applied:
 - Cards: off-white newsprint (`#fbf3df`) with soft black ink and a thick ink
   outline with an offset shadow, like a strip panel.
 - Accents: pumpkin orange, brick red and harvest yellow. Falling autumn
-  leaves, a row of pumpkins under the doors, a black zigzag on harvest yellow
-  under the header, faint newsprint dots.
+  leaves, a row of pumpkins under the doors, a scalloped harvest-yellow and
+  pumpkin trim under the header, faint newsprint dots.
+- Deliberately avoided: a black zigzag on yellow. It reads as one character's
+  shirt, which is trade dress rather than a generic pattern.
 
 ## Christ-centred (every Sunday)
 
@@ -108,9 +110,11 @@ Research:
   Superhero Color Theory).
 
 Applied:
-- Primaries only: process blue ground (`#1c4ea6`), hero red, bright yellow,
-  ink black and newsprint cards. No purple or green anywhere, so the doors no
-  longer mix red over blue.
+- Primaries lead: process blue ground (`#1c4ea6`), hero red, bright yellow,
+  ink black and newsprint cards. No purple anywhere; green appears only as the
+  functional "done" colour (`--on-ok`) and the family calendar colour. The
+  doors stay solid blue with a red and yellow corner stripe, instead of a
+  translucent red overlay that turned the blue purple.
 - Cyan tint dots, action lines radiating from the centre, a generic "POW!"
   burst, yellow heading labels, comic-panel shadows and a night skyline with
   lit windows under the doors.
@@ -140,7 +144,7 @@ Applied:
 - [Catholic Encyclopedia: Liturgical colours](https://www.newadvent.org/cathen/04134a.htm)
 - [V&A: Stained glass, an introduction](https://www.vam.ac.uk/articles/stained-glass-an-introduction)
 - [World History Encyclopedia: The stained glass windows of Chartres Cathedral](https://www.worldhistory.org/article/1277/the-stained-glass-windows-of-chartres-cathedral/)
-- [Wikipedia: Medieval stained glass](https://www.wikipedia.org/wiki/Medieval_stained_glass)
+- [Wikipedia: Medieval stained glass](https://en.wikipedia.org/wiki/Medieval_stained_glass)
 - [Fitzwilliam Museum: The illuminator's palette](https://colour-illuminated.fitzmuseum.cam.ac.uk/explore/illuminators-palette)
 - [Cambridge University Library: The medieval palette](https://exhibitions.lib.cam.ac.uk/moving-word/?p=1648)
 - [Flags of the World: United States](https://crwflags.com/fotw/flags/us.html)
@@ -151,7 +155,7 @@ Applied:
 - [Antique Trader: The history of Shiny Brite ornaments](https://antiquetrader.com/articles/shiny-brite-ornaments-have-lasting-appeal-with-collectors)
 - [Mental Floss: Christmas decorations that defined the 1950s](https://www.mentalfloss.com/holidays/christmas/christmas-decorations-defined-1950s)
 - [Legion of Andy: Ben Day dots and Silver Age comics](https://legionofandy.com/2021/04/06/ben-day-dots-part-9-1950s-to-1980s/)
-- [Wikipedia: Ben Day process](https://www.wikipedia.org/wiki/Benday)
+- [Wikipedia: Ben Day process](https://en.wikipedia.org/wiki/Ben_Day_process)
 - [ComicsAlliance: Superhero color theory, primary heroes](https://comicsalliance.com/superhero-color-theory-primary-heroes/)
 - [ComicsAlliance: Superhero color theory, secondary characters](https://comicsalliance.com/superhero-color-theory-part-ii-secondary-characters/)
 - [Wikipedia: Pickles (comic strip)](https://en.wikipedia.org/wiki/Pickles_(comic_strip))
