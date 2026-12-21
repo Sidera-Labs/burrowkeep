@@ -11,13 +11,21 @@ Keepsake is not deployed next to it, not vendored, and not iframed.
 
 Why, in order of how decisive each reason is:
 
-1. **Licence.** Keepsake is AGPL-3.0 at `HEAD`; `Sidera-Labs/Keepsake` PR #72
-   ("chore: relicense Keepsake under MIT") is still an **open draft** (verified
-   2026-12-21). Copying its code into an MIT project makes the combined work
-   AGPL and obliges anyone running it as a network service to publish their
-   modified source — which kills the fork-and-customise model in `PROMPTS.md`.
-   Features and ideas are not copyrightable; code is. So: **re-implement,
-   never paste**.
+1. **Licence — resolved.** Keepsake was AGPL-3.0, which made any copied code
+   AGPL and obliged anyone running it as a network service to publish their
+   modified source. That is no longer true: PR #72 ("chore: relicense Keepsake
+   under MIT") was **merged on 2026-12-21** (`3b8f791`), and `package.json` now
+   declares `"license": "MIT"` (`85acead`). GitHub reports the repo's licence as
+   MIT. **Code reuse is permitted from here on**, under the merged terms:
+   `Copyright (c) 2026 Sidera Labs and Keepsake contributors`.
+   Two caveats carried over from the PR: individual contributor consent was not
+   recorded commit by commit, and copies distributed before the merge remain
+   AGPL-3.0. Neither affects a fresh port into this repository.
+   **This does not change the plan, and the reason is now the stack, not the
+   licence** — see 2. Where a Keepsake file is pure logic with no Next.js,
+   Prisma, S3, Meili or Redis in it (the era parser, the heritage prompt copy,
+   the search ranking weights), read it and port the behaviour directly rather
+   than reinventing it; where it is welded to the SaaS stack, re-implement.
 2. **Ops budget.** Keepsake's runtime is Next.js + Prisma/Postgres + S3/R2 +
    Meilisearch + Redis/BullMQ + Auth.js + Resend + Sentry, plus an Expo app.
    BurrowKeep is one Bun process and one SQLite file that starts in 30 seconds
@@ -46,7 +54,8 @@ Immich — it has no place to put a family's own words. That gap is worth closin
 | K19 Easier view (elder mode) | portal shell, `[data-easier]`, localStorage | 5 |
 | K6 Curated slideshow ("Shows") | wall layer over Pensieve photos | later |
 
-Rejected outright (see §4 of the integration report for the reasoning):
+Rejected outright — the reasoning is now purely about the appliance, not the
+licence (see §4 of the integration report for the per-feature detail):
 multi-space + email invites, S3 presigned uploads, `sharp` thumbnails,
 Meilisearch, Redis queues, AWS Rekognition/BIPA, public share tokens,
 Chromecast CAF / AirPlay receivers, the Expo app, and per-user GDPR export —
