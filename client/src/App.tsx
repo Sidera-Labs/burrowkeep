@@ -43,6 +43,7 @@ import { TasksKeeperArea } from './screens/TasksKeeper.tsx';
 import { TasksFamily } from './screens/TasksFamily.tsx';
 import { TasksWall } from './screens/TasksWall.tsx';
 import { Grocery } from './screens/Grocery.tsx';
+import { Stories } from './screens/Stories.tsx';
 import { Calendar } from './screens/Calendar.tsx';
 import { CalendarKeeper, canOpenCalendarKeeper } from './screens/CalendarKeeper.tsx';
 import { WallSettings } from './screens/wall-settings/WallSettings.tsx';
@@ -440,6 +441,8 @@ export function App() {
       <Tasks me={me} go={go} />
     ) : path === '/grocery' ? (
       <Grocery me={me} />
+    ) : path === '/stories' ? (
+      <Stories me={me} />
     ) : path === '/calendar/keeper' && canOpenCalendarKeeper(me.role) ? (
       <CalendarKeeper />
     ) : path === '/calendar' ? (

@@ -1738,6 +1738,29 @@ export type GroceryState = {
   items: GroceryItem[];
   history_names: string[];
 };
+/**
+ * STORIES — the family's own words about the photographs (`server/modules/stories`).
+ *
+ * The payload mirrors the module's serializer: the row as stored, the teller's
+ * name joined on, and this person's own listened state. An era is a label plus a
+ * separate anchor year, never a fake capture date, so `era_year` sorts a shelf
+ * and only an exact year may answer "N years ago today" (`shared/era.ts`).
+ */
+export type Story = {
+  id: string;
+  teller: string;
+  title: string;
+  body_text: string;
+  era_label: string | null;
+  era_year: number | null;
+  asset_id: string | null;
+  created_at: string;
+  edited_at: string | null;
+  deleted_at: string | null;
+  teller_name: string;
+  listened: boolean;
+};
+export type StoriesShelf = { stories: Story[] };
 export type CopyworkPassage = { reference: string; text: string };
 /**
  * THE DAILY BREAD — one reading for the whole house.
@@ -3394,6 +3417,19 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ exempt }),
     }),
+  storiesShelf: () => call<StoriesShelf>('/api/m/stories/shelf'),
+  addStory: (input: { title: string; body_text: string; era?: string; asset_id?: string }) =>
+    call<Story>('/api/m/stories/items', { method: 'POST', body: JSON.stringify(input) }),
+  eraseStory: (id: string) =>
+    call<{ id: string; deleted_at: string }>(
+      `/api/m/stories/items/${encodeURIComponent(id)}`,
+      { method: 'DELETE' },
+    ),
+  listenToStory: (id: string) =>
+    call<{ id: string; listened_at: string }>(
+      `/api/m/stories/items/${encodeURIComponent(id)}/listened`,
+      { method: 'POST' },
+    ),
   groceryState: () => call<GroceryState>('/api/m/grocery/state'),
   addGroceryItem: (name: string, qty_note?: string) =>
     call<GroceryItem>('/api/m/grocery/items', {

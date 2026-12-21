@@ -1,0 +1,205 @@
+/* ============================================================
+   STORIES — the shelf and the three questions (module `stories`).
+   Tokens only, from design/tokens.css: --ink* is text on a CARD, --on-bg* is
+   text on the GROUND, --surface the cream card, --line its keyline, --accent
+   the house action colour. No literal colours, no background transitions —
+   a theme swap must be instant (AGENTS.md §5).
+   ============================================================ */
+
+.stories-page {
+  max-width: var(--frame-width);
+  margin: 0 auto;
+  padding: var(--sp-5) var(--page-gutter) var(--sp-6);
+  color: var(--on-bg);
+  overflow-x: clip;
+}
+
+.stories-heading {
+  font: 400 var(--type-caption) var(--display);
+  letter-spacing: var(--track);
+  text-transform: uppercase;
+  color: var(--on-bg-2);
+  margin-bottom: var(--sp-4);
+}
+
+.stories-compose,
+.stories-card {
+  background: var(--surface);
+  color: var(--ink);
+  border: var(--border) solid var(--line);
+  border-radius: var(--radius);
+  padding: var(--card-padding);
+  box-shadow: var(--shadow);
+}
+
+.stories-compose {
+  display: grid;
+  gap: var(--sp-4);
+  margin-bottom: var(--sp-6);
+}
+
+.stories-field {
+  display: grid;
+  gap: var(--sp-2);
+}
+
+.stories-field > span {
+  font-size: var(--type-caption);
+  letter-spacing: var(--track);
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.stories-field input,
+.stories-field textarea {
+  font-family: var(--body);
+  font-size: 17px;
+  color: var(--ink);
+  background: var(--surface-2);
+  border: var(--border) solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: var(--sp-3);
+  min-height: var(--tap-target);
+}
+
+.stories-field textarea {
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.era-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.era {
+  min-height: var(--tap-target);
+  padding: var(--sp-2) var(--sp-4);
+  border: var(--border) solid var(--line);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--body);
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.era.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+.stories-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  justify-content: flex-end;
+}
+
+.stories-note {
+  margin-right: auto;
+  font-size: var(--type-meta);
+  color: var(--ink-2);
+}
+
+.stories-keep {
+  min-height: var(--tap-target);
+  padding: var(--sp-3) var(--sp-5);
+  border-radius: var(--radius);
+  border: var(--border) solid var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-family: var(--body);
+  font-size: 17px;
+  cursor: pointer;
+}
+
+.stories-keep:disabled {
+  opacity: .6;
+  cursor: default;
+}
+
+.stories-notice {
+  margin-bottom: var(--sp-4);
+  padding: var(--sp-3) var(--sp-4);
+  border-left: var(--border) solid var(--accent);
+  color: var(--on-bg);
+  background: var(--wash);
+}
+
+.stories-empty {
+  color: var(--on-bg-2);
+}
+
+.stories-list {
+  list-style: none;
+  display: grid;
+  gap: var(--sp-4);
+}
+
+.stories-card h3 {
+  font: 400 24px var(--display);
+  margin: var(--sp-2) 0 var(--sp-3);
+  color: var(--ink);
+}
+
+.stories-meta {
+  display: flex;
+  gap: var(--sp-3);
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+
+.stories-teller {
+  font-size: var(--type-caption);
+  letter-spacing: var(--track);
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.stories-era {
+  font-size: var(--type-meta);
+  color: var(--ink-2);
+}
+
+.stories-body {
+  font-size: 17px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  color: var(--ink);
+}
+
+.stories-card-actions {
+  display: flex;
+  gap: var(--sp-3);
+  align-items: center;
+  margin-top: var(--sp-4);
+}
+
+.stories-heard-btn,
+.stories-erase {
+  min-height: var(--tap-target);
+  padding: var(--sp-2) var(--sp-4);
+  border-radius: var(--radius-pill);
+  border: var(--border) solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--body);
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.stories-heard {
+  font-size: var(--type-meta);
+  letter-spacing: var(--track);
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.stories-erase {
+  margin-left: auto;
+  color: var(--accent);
+  border-color: var(--accent);
+}
