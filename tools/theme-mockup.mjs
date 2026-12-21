@@ -67,13 +67,14 @@ const THEMES = [
     id: 'peanuts', name: 'Peanuts', when: 'October',
     sub: 'Happy October', date: 'Saturday 17 October', countdown: ['Halloween', '14 days'],
     palette: {
-      bg: '#1f5f99', surface: '#fffdf5', ink: '#1a1a1a', line: '#1a1a1a',
-      accent: '#d7372b', accentInk: '#b8241a', accent2: '#2f6fa8',
-      gold: '#f5c518', goldInk: '#7a5b00', onAccent: '#ffd23f', onOk: '#bff0c8', onBg: '#fffdf5',
+      bg: '#2b3558', surface: '#fbf3df', ink: '#2a2420', line: '#2a2420',
+      accent: '#a8461a', accentInk: '#a3410f', accent2: '#3f6e8c',
+      gold: '#f2c14e', goldInk: '#7a5410', onAccent: '#f6c65b', onOk: '#bfe3c0', onBg: '#fbf3df',
     },
     orn: {
-      'orn-1': '#ef7d22', 'orn-2': '#c63b2b', 'orn-3': '#f2b632', 'orn-4': '#1a1a1a', 'orn-5': 'rgba(255,255,255,.13)',
-      'title-1': '#ffe27a', 'title-2': '#f39a2c',
+      'orn-1': '#e8792b', 'orn-2': '#b5402a', 'orn-3': '#f2c14e', 'orn-4': '#2a2420', 'orn-5': 'rgba(251,243,223,.10)',
+      'orn-6': '#f2c14e', 'orn-dusk': 'rgba(232,121,43,.55)',
+      'title-1': '#ffe6a3', 'title-2': '#f2a54a',
       'pat-orb-1': '#fff1c9', 'pat-orb-2': '#f6a33a', 'pat-orb-3': '#d4601e', 'pat-orb-4': '#7a2e0c', 'pat-orb-halo': 'rgba(246,163,58,.8)',
     },
   },
@@ -81,13 +82,13 @@ const THEMES = [
     id: 'christ', name: 'Christ-centred', when: 'every Sunday',
     sub: "The Lord's Day", date: 'Sunday 13 December', countdown: ['Christmas', '12 days'],
     palette: {
-      bg: '#1c2b45', surface: '#f8f3e4', ink: '#1d2433', line: '#b8973f',
-      accent: '#7b1e2b', accentInk: '#7b1e2b', accent2: '#2d4a6e',
-      gold: '#b8973f', goldInk: '#6e5418', onAccent: '#e6c36a', onOk: '#a8d8b9', onBg: '#f8f3e4',
+      bg: '#1b2d63', surface: '#f7f0dc', ink: '#1f1d2b', line: '#b8922e',
+      accent: '#a3261a', accentInk: '#a3261a', accent2: '#2f4f8f',
+      gold: '#c9a227', goldInk: '#6c5010', onAccent: '#f0d27a', onOk: '#a9dcc0', onBg: '#f7f0dc',
     },
     orn: {
-      'orn-1': '#e2bf63', 'orn-2': '#a3263b', 'orn-3': '#2f63a8', 'orn-4': '#2e8060', 'orn-5': 'rgba(255,236,186,.15)',
-      'title-1': '#fff6da', 'title-2': '#d9b45a',
+      'orn-1': '#e0bc55', 'orn-2': '#9e1b32', 'orn-3': '#2453b3', 'orn-4': '#3f8a68', 'orn-5': 'rgba(255,246,220,.17)',
+      'title-1': '#fffaf0', 'title-2': '#e0bc55',
       'pat-orb-1': '#ffffff', 'pat-orb-2': '#fff0c2', 'pat-orb-3': '#e2bf63', 'pat-orb-4': '#8a6a24', 'pat-orb-halo': 'rgba(255,240,194,.9)',
     },
   },
@@ -95,12 +96,12 @@ const THEMES = [
     id: 'usa', name: 'USA', when: 'July',
     sub: 'Land of the free', date: 'Saturday 4 July', countdown: ['Fireworks', 'tonight'],
     palette: {
-      bg: '#14305e', surface: '#faf7ef', ink: '#16223a', line: '#c9a53b',
-      accent: '#b22234', accentInk: '#9d1c2c', accent2: '#1f3f7a',
-      gold: '#c9a53b', goldInk: '#6e5a14', onAccent: '#f4d35e', onOk: '#b9e6c9', onBg: '#faf7ef',
+      bg: '#0a3161', surface: '#fbf8ef', ink: '#14213a', line: '#c9a53b',
+      accent: '#b31942', accentInk: '#a3173c', accent2: '#0a3161',
+      gold: '#d4af37', goldInk: '#6e5a14', onAccent: '#f4d35e', onOk: '#b9e6c9', onBg: '#fbf8ef',
     },
     orn: {
-      'orn-1': '#c8102e', 'orn-2': '#f5f3ea', 'orn-3': '#3c5aa6', 'orn-4': '#f0c75e', 'orn-5': 'rgba(255,255,255,.55)',
+      'orn-1': '#b31942', 'orn-2': '#fbf8ef', 'orn-3': '#2b55a0', 'orn-4': '#e9c46a', 'orn-5': 'rgba(255,255,255,.55)',
       'title-1': '#ffffff', 'title-2': '#f0c75e',
       'pat-orb-1': '#ffffff', 'pat-orb-2': '#ff8a8a', 'pat-orb-3': '#c8102e', 'pat-orb-4': '#3c1530', 'pat-orb-halo': 'rgba(255,255,255,.75)',
     },
@@ -109,7 +110,7 @@ const THEMES = [
     id: 'christmas', name: 'Christmas', when: 'December, existing colours; ornament proposed',
     sub: 'Merry Christmas', date: 'Friday 18 December', countdown: ['Christmas', '7 days'],
     orn: {
-      'orn-1': '#d4333f', 'orn-2': '#2f7d4f', 'orn-3': '#f1c75b', 'orn-4': '#fffaf0', 'orn-5': '#5aa9e6',
+      'orn-1': '#d4333f', 'orn-2': '#2f7d4f', 'orn-3': '#f1c75b', 'orn-4': '#fffaf0', 'orn-5': '#5aa9e6', 'orn-6': '#ec8fb3', 'orn-7': '#dfe6ee',
       'title-1': '#fff4d6', 'title-2': '#f1c75b',
       'pat-orb-1': '#ffd9d9', 'pat-orb-2': '#e0424e', 'pat-orb-3': '#a01b27', 'pat-orb-4': '#4a0a10', 'pat-orb-halo': 'rgba(241,199,91,.8)',
     },
@@ -118,13 +119,13 @@ const THEMES = [
     id: 'superhero', name: 'Superhero', when: 'not scheduled',
     sub: 'Headquarters', date: 'Wednesday 10 March', countdown: ['Spring break', '9 days'],
     palette: {
-      bg: '#1b1f3b', surface: '#fff6df', ink: '#14142b', line: '#ffcc29',
-      accent: '#d62828', accentInk: '#b71c1c', accent2: '#1d4ed8',
-      gold: '#ffcc29', goldInk: '#7a5a00', onAccent: '#ffcc29', onOk: '#9ff0b0', onBg: '#fff6df',
+      bg: '#1c4ea6', surface: '#fff7e0', ink: '#111118', line: '#111118',
+      accent: '#d7201f', accentInk: '#b51a19', accent2: '#1c4ea6',
+      gold: '#ffd21f', goldInk: '#7a5a00', onAccent: '#ffd21f', onOk: '#b4f5c2', onBg: '#fff7e0',
     },
     orn: {
-      'orn-1': '#ffcc29', 'orn-2': '#d62828', 'orn-3': '#2f5ae0', 'orn-4': '#0b0b1a', 'orn-5': 'rgba(255,204,41,.16)',
-      'title-1': '#fff3a3', 'title-2': '#ffcc29',
+      'orn-1': '#ffd21f', 'orn-2': '#d7201f', 'orn-3': '#1c4ea6', 'orn-4': '#111118', 'orn-5': 'rgba(120,205,255,.22)',
+      'title-1': '#fff6b0', 'title-2': '#ffd21f',
       'pat-orb-1': '#fffbe0', 'pat-orb-2': '#ffcc29', 'pat-orb-3': '#d62828', 'pat-orb-4': '#4a0a10', 'pat-orb-halo': 'rgba(255,204,41,.9)',
     },
   },
@@ -132,12 +133,12 @@ const THEMES = [
     id: 'pickles', name: 'Pickles', when: 'not scheduled',
     sub: 'On the front porch', date: 'Thursday 13 May', countdown: ["Grandma's visit", '5 days'],
     palette: {
-      bg: '#3f5f2a', surface: '#fbf1d2', ink: '#2b2a1c', line: '#7b9a3a',
-      accent: '#ad3a24', accentInk: '#982f1b', accent2: '#5e7f35',
-      gold: '#d6a23a', goldInk: '#6b4e10', onAccent: '#ffd27a', onOk: '#c9eaa0', onBg: '#fbf1d2',
+      bg: '#46613f', surface: '#fcf4dc', ink: '#2d2a1f', line: '#8aa25a',
+      accent: '#a8402a', accentInk: '#9a3622', accent2: '#4f7ea3',
+      gold: '#e3b341', goldInk: '#6b4e10', onAccent: '#ffd98a', onOk: '#cdeaa8', onBg: '#fcf4dc',
     },
     orn: {
-      'orn-1': '#7fb041', 'orn-2': '#2f4a1a', 'orn-3': '#fbf1d2', 'orn-4': '#c4432b', 'orn-5': 'rgba(251,241,210,.09)',
+      'orn-1': '#8db650', 'orn-2': '#2f4a1a', 'orn-3': '#fcf4dc', 'orn-4': '#c4432b', 'orn-5': 'rgba(252,244,220,.055)', 'orn-6': '#9cc3e0',
       'title-1': '#fff6d6', 'title-2': '#e8c45a',
       'pat-orb-1': '#fffbe8', 'pat-orb-2': '#ffd27a', 'pat-orb-3': '#e09a2c', 'pat-orb-4': '#7a4a10', 'pat-orb-halo': 'rgba(255,210,122,.85)',
     },
@@ -288,7 +289,7 @@ function lights(width, y, n) {
     const x = (i + 0.5) * (width / n);
     const t = x / width;
     const yy = y + Math.abs(Math.sin(t * Math.PI * 6)) * 10;
-    bulbs += `<g class="bulb b${i % 4}" style="animation-delay:${-(i % 7) * 0.45}s"><rect x="${(x - 3).toFixed(1)}" y="${(yy - 2).toFixed(1)}" width="6" height="5" class="cap"/><ellipse cx="${x.toFixed(1)}" cy="${(yy + 9).toFixed(1)}" rx="5.5" ry="8"/></g>`;
+    bulbs += `<g class="bulb b${i % 6}" style="animation-delay:${-(i % 7) * 0.45}s"><rect x="${(x - 3).toFixed(1)}" y="${(yy - 2).toFixed(1)}" width="6" height="5" class="cap"/><ellipse cx="${x.toFixed(1)}" cy="${(yy + 9).toFixed(1)}" rx="5.5" ry="8"/></g>`;
   }
   let d = `M0 ${y}`;
   for (let k = 0; k < 6; k++) {
@@ -355,7 +356,7 @@ function wallOrnament(id) {
   switch (id) {
     case 'peanuts':
       return {
-        ground: `<div class="halftone"></div><div class="zigzag"></div>${fallers('leaf', 34, 'faller leaf', [18, 34])}${pumpkins()}`,
+        ground: `<div class="dusk"></div><div class="halftone"></div><div class="zigzag"></div>${fallers('leaf', 34, 'faller leaf', [18, 34])}${pumpkins()}`,
         frieze: '',
       };
     case 'christ':
@@ -645,7 +646,9 @@ body { padding: 16px; font-family: var(--wall-serif); }
     linear-gradient(225deg, var(--orn-4) 25%, transparent 25%) -12px 0 / 24px 16px,
     linear-gradient(315deg, var(--orn-4) 25%, transparent 25%) 0 0 / 24px 16px,
     linear-gradient(45deg, var(--orn-4) 25%, transparent 25%) 0 0 / 24px 16px,
-    var(--orn-1); }
+    var(--orn-6); }
+[data-theme="peanuts"] .dusk { left: 0; right: 0; bottom: 0; height: 420px;
+  background: linear-gradient(180deg, transparent, var(--orn-dusk) 85%); }
 [data-theme="peanuts"] .zigzag.p { top: 0; height: 10px; background-size: 16px 10px; }
 [data-theme="peanuts"] .leaf.t1 { fill: var(--orn-1); }
 [data-theme="peanuts"] .leaf.t2 { fill: var(--orn-2); }
@@ -675,6 +678,7 @@ body { padding: 16px; font-family: var(--wall-serif); }
 [data-theme="christ"] .rays.p { left: 195px; top: -120px; width: 1200px; height: 1200px; margin-left: -600px; margin-top: -600px; }
 @keyframes rays { to { transform: rotate(360deg); } }
 [data-theme="christ"] .twinkle { fill: var(--orn-1); opacity: .7; }
+[data-theme="christ"] .cap { color: var(--accent-ink); }
 [data-theme="christ"] .card { box-shadow: 0 0 0 4px var(--wall-shade-1), inset 0 0 0 5px var(--surface), inset 0 0 0 6px var(--orn-1), 0 10px 24px var(--wall-shade-2); }
 [data-theme="christ"] .card::before, [data-theme="christ"] .card::after { content: ""; width: 12px; height: 12px; z-index: 3;
   background: conic-gradient(from 45deg, var(--orn-1) 0 25%, var(--orn-2) 0 50%, var(--orn-1) 0 75%, var(--orn-2) 0); transform: rotate(45deg); }
@@ -730,6 +734,8 @@ body { padding: 16px; font-family: var(--wall-serif); }
 [data-theme="christmas"] .b1 ellipse { fill: var(--orn-3); }
 [data-theme="christmas"] .b2 ellipse { fill: var(--orn-2); }
 [data-theme="christmas"] .b3 ellipse { fill: var(--orn-5); }
+[data-theme="christmas"] .b4 ellipse { fill: var(--orn-6); }
+[data-theme="christmas"] .b5 ellipse { fill: var(--orn-7); }
 @keyframes glow { 50% { opacity: .45; } }
 [data-theme="christmas"] .snow { border-radius: 50%; background: var(--orn-4); opacity: .85; }
 [data-theme="christmas"] .snowbank { left: 0; right: 0; bottom: 0; height: 30px;
@@ -760,7 +766,7 @@ body { padding: 16px; font-family: var(--wall-serif); }
 [data-theme="superhero"] .cap { background: var(--orn-1); color: var(--orn-4); box-shadow: 0 0 0 6px var(--orn-1), 3px 3px 0 6px var(--orn-4); }
 [data-theme="superhero"] .door-art { background:
     repeating-linear-gradient(-60deg, var(--orn-5) 0 3px, transparent 3px 18px),
-    linear-gradient(115deg, var(--orn-3) 0 55%, var(--orn-2) 55%); opacity: .35; }
+    linear-gradient(115deg, transparent 0 90%, var(--orn-2) 90% 93.5%, var(--orn-1) 93.5% 97%, transparent 97%); }
 [data-theme="superhero"] .door { border-color: var(--orn-1); box-shadow: 6px 6px 0 var(--orn-4), inset 0 0 0 4px var(--orn-4); }
 
 /* =====================================================================
