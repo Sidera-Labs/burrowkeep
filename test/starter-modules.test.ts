@@ -6,7 +6,7 @@ import { MODULES } from '../server/modules/index.ts';
 const ROOT = join(import.meta.dir, '..');
 
 describe('ISC-9 starter module registry', () => {
-  test('registers exactly the 8 starter modules in canonical order', () => {
+  test('registers exactly the 9 starter modules in canonical order', () => {
     expect(MODULES.map((m) => m.id)).toEqual([
       'scriptorium',
       'owlery',
@@ -16,6 +16,9 @@ describe('ISC-9 starter module registry', () => {
       'pensieve',
       'tasks',
       'map',
+      // Keepsake's idea, rebuilt here (docs/keepsake/MERGE-PLAN.md): the family's
+      // own words about the photographs, after the modules it reads alongside.
+      'stories',
     ]);
   });
 
