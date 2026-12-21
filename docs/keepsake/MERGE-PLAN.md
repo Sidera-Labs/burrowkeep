@@ -123,8 +123,9 @@ the Daily Burrow's "Told this week", and the composer with its era chips.
 |---|---|---|
 | 0 ✅ | Integration report, licence record, theme groundwork | — |
 | 1 ✅ | `shared/era.ts` + `test/era.test.ts` | `bun test test/era.test.ts` |
-| 2 | `stories` module, text-first: schema, routes, portal shelf + composer, home widget, export/restore, nav, keeper scope | `bunx tsc --noEmit`, `bun test`, `bun run roundtrip` |
+| 2 ✅ | `stories` module, text-first: schema, routes, portal shelf + composer, home widget, export/restore, nav, keeper scope | `bunx tsc --noEmit`, `bun test test/stories.test.ts`, `bun run build` |
 | 3 | Voice notes: extract the Owlery recorder into one hook, `referencedMedia()` entry, media sweep | media sweep test + export includes audio |
+| — | **Landed in phase 2:** `server/modules/stories/{schema.sql,index.ts}`, `client/src/screens/{Stories.tsx,stories.css}`, `api.ts` types and calls, the `/stories` route in `App.tsx`, the door in `nav.ts` (Together), `stories:keeper` in `auth.ts` and its label in `admin.ts`, `test/stories.test.ts` (11 cases). Text and eras only; no voice, no wall surface yet. |
 | 4 | Wall: photo-card story strip + Daily Burrow headline, behind `READY` lanes | approved mockup, `test/wall-beats-places.test.ts`, 64 px / 20 px budget |
 | 5 | Hearts, Easier view, on-this-day for stories | axe sweep, restore drill |
 

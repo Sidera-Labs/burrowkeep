@@ -34,6 +34,7 @@ export function populateEveryModule(db: DB, exportDir: string): void {
   populateTasks(db);
   populateMap(db);
   populateCalendarWall(db);
+  populateStories(db);
 }
 
 const AT = '2026-09-01T10:00:00.000Z';
@@ -47,6 +48,20 @@ const nora = () => userId('Nora');
 function populateCalendarWall(db: DB): void {
   db.query("INSERT INTO calendar_wall_events (google_id, added_by, via, state) VALUES (?, ?, 'wall', 'saved')")
     .run(`b0${'7'.repeat(32)}`, nora());
+}
+
+/** One story with an era, and one person who has heard it: both of the module's tables. */
+function populateStories(db: DB): void {
+  db.query(
+    `INSERT INTO stories_items
+       (id, teller, title, body_text, era_label, era_year, asset_id, created_at, edited_at, deleted_at)
+     VALUES (?, ?, ?, ?, ?, ?, NULL, ?, NULL, NULL)`,
+  ).run(
+    'sto_zz_fixture_a', alex(), 'Zz Fixture Story', 'The farmhouse had no indoor plumbing.',
+    'Early 1960s', 1961, AT,
+  );
+  db.query('INSERT INTO stories_listened (story_id, user_id, listened_at) VALUES (?, ?, ?)')
+    .run('sto_zz_fixture_a', nora(), '2026-09-02T09:00:00.000Z');
 }
 
 function populatePensieve(db: DB): void {
