@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BurrowKeep — wall mockup: stories on the kitchen wall</title>
+<style>
+/* ============================================================
+   MOCKUP ONLY — 1920x1080 kitchen wall, three stages.
+   Tokens mirror design/tokens.css (ILLUMINATED): jewel ground, cream
+   cards, gold keylines, oxblood action. Never loaded by the app.
+   Stage 1  home board, photo card carrying a story seal
+   Stage 2  the story layer, opened by touching the photo
+   Stage 3  The Daily Burrow, idle front page, with Told This Week
+   ============================================================ */
+:root{
+  --ground:#0d3b3a; --ground-2:#0a2f2e; --ground-3:#124745;
+  --card:#f7f1df; --card-2:#efe6cd; --card-edge:#cbb98a;
+  --ink:#1f2422; --ink-soft:#4a5148; --ink-faint:#7c8377;
+  --gold:#c9a227; --gold-bright:#ffe9a6; --gold-deep:#8a6a12;
+  --oxblood:#7b1e22; --teal-ink:#0d3b3a;
+  --on-1:#f3ecd8; --on-2:#c8d6ce;
+  --serif:'Iowan Old Style','Palatino Linotype',Palatino,'Book Antiqua',Georgia,serif;
+  --hand:'Bradley Hand','Chalkboard SE','Marker Felt',cursive;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:#061c1b;color:var(--on-1);font-family:var(--serif)}
+.page{width:100%;max-width:1400px;margin:0 auto;padding:18px 10px 40px}
+.stage-label{font-size:11px;letter-spacing:.26em;text-transform:uppercase;color:#8aa39c;margin:26px 0 8px}
+.stage{width:1920px;height:1080px;transform-origin:top left;
+  transform:scale(var(--scale,.5));
+  background:radial-gradient(120% 90% at 50% 0%,var(--ground-3),var(--ground) 42%,var(--ground-2) 100%);
+  position:relative;overflow:hidden;border-radius:6px;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.holder{width:calc(1920px * var(--scale,.5));height:calc(1080px * var(--scale,.5));position:relative;overflow:hidden;border-radius:6px}
+/* ---- header ---- */
+.hdr{position:absolute;left:48px;right:48px;top:34px;height:106px;display:flex;align-items:center;gap:36px}
+.mark{line-height:.95}
+.mark b{font-size:46px;letter-spacing:.20em;color:var(--gold-bright);font-weight:400}
+.mark span{display:block;font-size:13px;letter-spacing:.34em;color:var(--on-2);margin-top:6px}
+.pill{display:flex;align-items:center;gap:14px;border:2px solid var(--gold-deep);border-radius:999px;
+  padding:14px 30px;background:rgba(0,0,0,.18)}
+.pill .dot{width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 35% 30%,var(--gold-bright),var(--gold) 55%,#6d5410)}
+.pill b{font-size:22px;letter-spacing:.20em;color:var(--gold-bright);font-weight:400}
+.weather{display:flex;align-items:center;gap:12px;font-size:26px;color:var(--on-1)}
+.weather .sun{width:36px;height:36px;border-radius:50%;background:radial-gradient(circle,var(--gold-bright),var(--gold))}
+.hdr .right{margin-left:auto;text-align:right}
+.hdr .date{font-size:26px;color:var(--on-1)}
+.hdr .clock{font-size:74px;line-height:.9;color:var(--on-1);letter-spacing:.02em}
+.hdr .clock i{font-style:normal;font-size:26px;letter-spacing:.18em;margin-left:10px}
+/* ---- cards ---- */
+.card{position:absolute;background:linear-gradient(180deg,var(--card),var(--card-2));border:2px solid var(--card-edge);
+  border-radius:8px;color:var(--ink);box-shadow:0 8px 22px rgba(0,0,0,.35), inset 0 0 0 1px rgba(255,255,255,.5);
+  padding:26px 28px;overflow:hidden}
+.card .kicker{font-size:12px;letter-spacing:.26em;text-transform:uppercase;color:var(--ink-faint);display:flex;gap:14px;align-items:baseline}
+.card .kicker b{color:var(--teal-ink);letter-spacing:.26em;font-weight:400}
+.card .kicker em{font-style:normal;letter-spacing:.04em;text-transform:none;color:var(--ink-faint);font-size:13px}
+.today{left:48px;top:170px;width:712px;height:392px}
+.today .row{display:flex;gap:20px;align-items:center;padding:20px 0;border-bottom:1px solid rgba(31,36,34,.10)}
+.today .time{font-size:30px;min-width:130px;color:var(--teal-ink)}
+.today .face{width:52px;height:52px;border-radius:50%;border:2px solid var(--gold);
+  background:radial-gradient(circle at 40% 35%,#e9cf9d,#b98f52)}
+.today .who{font-size:30px;line-height:1.1}
+.today .who small{display:block;font-size:11px;letter-spacing:.26em;color:var(--oxblood);margin-bottom:4px}
+.today .more{font-size:15px;color:var(--ink-faint);padding-top:12px}
+.today .dinner{display:flex;gap:14px;align-items:center;margin-top:14px;font-size:20px}
+.today .dinner .lab{font-size:11px;letter-spacing:.26em;color:var(--oxblood)}
+.music{left:48px;top:590px;width:712px;height:262px}
+.music .now{display:flex;gap:22px;align-items:center;margin:18px 0}
+.music .vinyl{width:86px;height:86px;border-radius:50%;border:2px solid #8b8474;
+  background:conic-gradient(from 0deg,#d8cfb8,#fff8e6,#d8cfb8,#fff8e6,#d8cfb8)}
+.music .now b{font-size:28px;font-weight:400;display:block}
+.music .now span{font-size:17px;color:var(--ink-faint)}
+.music .btns{display:flex;gap:12px;flex-wrap:wrap}
+.chip{border:2px solid rgba(123,30,34,.35);border-radius:999px;padding:12px 22px;font-size:16px;color:var(--oxblood);background:rgba(255,255,255,.45)}
+.tasks{left:788px;top:170px;width:522px;height:682px}
+.tasks .grid{display:grid;grid-template-columns:1fr 1fr;gap:26px 18px;margin-top:26px}
+.tasks .kid{text-align:center}
+.tasks .ring{width:118px;height:118px;margin:0 auto 10px;border-radius:50%;
+  background:conic-gradient(var(--gold) 0 4%,rgba(31,36,34,.14) 4% 100%);
+  display:grid;place-items:center}
+.tasks .ring i{width:96px;height:96px;border-radius:50%;background:var(--card);
+  display:grid;place-items:center;font-size:13px;color:var(--ink-soft);font-style:normal}
+.tasks .kid b{display:block;font-size:26px;font-weight:400}
+.tasks .koin{display:inline-flex;gap:8px;align-items:center;margin-top:8px;border:2px solid rgba(115,86,20,.25);
+  border-radius:999px;padding:8px 16px;font-size:17px;background:linear-gradient(#fff6d6,#f3e2b0)}
+.tasks .foot{display:flex;gap:12px;align-items:center;margin-top:28px;font-size:18px;color:var(--ink-soft)}
+.note{left:1336px;top:170px;width:200px;height:300px;background:linear-gradient(170deg,#fbf3c4,#efe19a);
+  border-color:#d8c67d;display:flex;flex-direction:column;justify-content:space-between;padding:20px}
+.note .marks{display:flex;gap:14px;font-size:22px;color:var(--gold-deep)}
+.note .tap{font-size:14px;letter-spacing:.18em;color:var(--oxblood);text-transform:uppercase}
+.photo{left:1568px;top:170px;width:282px;height:360px;padding:0;background:#3a2a1f;border-color:#6b543a;
+  display:flex;flex-direction:column}
+.photo img{width:100%;flex:1;min-height:0;object-fit:cover;display:block;filter:sepia(.18) contrast(1.02)}
+.photo .lab{padding:9px 14px 4px;color:#e8dcc0;font-size:12px;letter-spacing:.2em;text-transform:uppercase}
+.photo .lab b{font-weight:400}
+.photo .lab span{font-size:14px;color:#c9bda2}
+.photo .open{position:absolute;left:14px;top:14px;border:2px solid var(--gold-bright);color:var(--gold-bright);
+  border-radius:999px;padding:8px 16px;font-size:14px;letter-spacing:.16em;background:rgba(10,2,3,.55)}
+/* NEW: the story seal — present only when the lane is READY and a story exists */
+.seal{display:flex;align-items:center;gap:10px;margin:0 8px 8px;border:2px solid var(--gold);border-radius:10px;
+  padding:8px 10px;background:linear-gradient(180deg,rgba(255,233,166,.16),rgba(0,0,0,.28))}
+.seal .orb{width:64px;height:64px;border-radius:50%;flex:0 0 auto;
+  background:radial-gradient(circle at 38% 32%,#fffbe8,var(--gold) 55%,#5a4310);
+  box-shadow:0 0 18px rgba(246,201,90,.55)}
+.seal .txt{color:#fff6df;font-size:20px;line-height:1.15;min-width:0}
+.seal .txt b{display:block;font-size:22px;letter-spacing:.02em;color:var(--gold-bright);font-weight:400;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seal .txt span{font-size:20px;color:#e6dcc0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.week{left:1336px;top:546px;width:514px;height:340px}
+.week .body{font-size:20px;line-height:1.5;color:var(--ink);margin-top:16px;font-style:italic}
+.week .ref{font-size:12px;letter-spacing:.2em;color:var(--ink-faint);text-align:right;margin-top:14px;text-transform:uppercase}
+/* ---- dock ---- */
+.dock{position:absolute;left:48px;right:48px;bottom:40px;height:154px;display:flex;gap:36px}
+.door{flex:1;border:2px solid var(--gold-deep);border-radius:8px;background:linear-gradient(180deg,rgba(255,233,166,.10),rgba(0,0,0,.28));
+  display:flex;flex-direction:column;justify-content:center;align-items:center;gap:6px;position:relative;overflow:hidden}
+.door .glyph{font-size:34px;color:var(--gold-bright)}
+.door b{font-size:30px;letter-spacing:.16em;color:var(--gold-bright);font-weight:400}
+.door span{font-size:13px;letter-spacing:.24em;color:var(--on-2);text-transform:uppercase}
+.door.pat{flex:1.35;background:radial-gradient(70% 120% at 50% 45%,rgba(246,201,90,.22),rgba(0,0,0,.32))}
+.door.pat .orb{width:96px;height:96px;border-radius:50%;
+  background:radial-gradient(circle at 36% 30%,#fffdf2,#ffe9a6 35%,var(--gold) 62%,#6d5410);
+  box-shadow:0 0 46px rgba(246,201,90,.55)}
+/* ---- stage 2: the story layer ---- */
+.layer{position:absolute;inset:0;background:linear-gradient(90deg,rgba(6,20,19,.94),rgba(6,20,19,.72))}
+.layer .photo-big{position:absolute;left:96px;top:150px;width:940px;height:800px;border:3px solid var(--card-edge);
+  border-radius:8px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.55)}
+.layer .photo-big img{width:100%;height:100%;object-fit:cover;filter:sepia(.14)}
+.layer .story{position:absolute;left:1100px;top:150px;width:724px;height:800px;display:flex;flex-direction:column;gap:26px}
+.layer .who{display:flex;align-items:center;gap:18px}
+.layer .who .face{width:76px;height:76px;border-radius:50%;border:3px solid var(--gold);
+  background:radial-gradient(circle at 40% 35%,#e9cf9d,#b98f52)}
+.layer .who b{font-size:34px;font-weight:400;color:var(--on-1)}
+.layer .who span{display:block;font-size:15px;letter-spacing:.26em;color:var(--gold-bright);text-transform:uppercase}
+.layer .quote{font-size:44px;line-height:1.34;color:#fbf4e2}
+.layer .quote::before{content:'“';color:var(--gold);margin-right:6px}
+.layer .meta{display:flex;gap:14px;flex-wrap:wrap}
+.layer .tag{border:2px solid var(--gold-deep);border-radius:999px;padding:12px 22px;font-size:17px;color:var(--gold-bright)}
+.layer .play{margin-top:auto;display:flex;align-items:center;gap:24px;border:2px solid var(--gold);border-radius:14px;
+  padding:20px 26px;background:linear-gradient(180deg,rgba(255,233,166,.16),rgba(0,0,0,.3))}
+.layer .play .tri{width:0;height:0;border-left:34px solid var(--gold-bright);border-top:22px solid transparent;border-bottom:22px solid transparent}
+.layer .play .wave{flex:1;height:44px;display:flex;align-items:center;gap:4px}
+.layer .play .wave i{flex:1;background:rgba(255,233,166,.55);border-radius:2px}
+.layer .play span{font-size:18px;color:var(--on-2)}
+.layer .told-by{font-size:15px;color:var(--on-2)}
+/* ---- stage 3: daily burrow ---- */
+.paper{position:absolute;inset:60px 90px;background:linear-gradient(180deg,#f9f3e1,#efe4c8);border:2px solid var(--card-edge);
+  border-radius:4px;color:var(--ink);padding:44px 56px;box-shadow:0 18px 46px rgba(0,0,0,.5)}
+.masthead{display:flex;align-items:flex-end;justify-content:space-between;border-bottom:3px double var(--gold-deep);padding-bottom:14px}
+.masthead b{font-size:64px;letter-spacing:.16em;color:var(--teal-ink);font-weight:400}
+.masthead span{font-size:14px;letter-spacing:.3em;color:var(--ink-faint);text-transform:uppercase}
+.cols{display:grid;grid-template-columns:1.25fr 1fr;gap:44px;margin-top:34px}
+.lead img{width:100%;height:420px;object-fit:cover;border:2px solid var(--card-edge);filter:sepia(.12)}
+.lead h2{font-size:46px;font-weight:400;margin:18px 0 10px;color:var(--teal-ink)}
+.lead p{font-size:21px;line-height:1.5;color:var(--ink-soft)}
+.lead p::first-letter{font-size:52px;float:left;line-height:.86;padding:6px 8px 0 0;color:var(--oxblood)}
+.side h3{font-size:13px;letter-spacing:.3em;text-transform:uppercase;color:var(--oxblood);border-bottom:1px solid rgba(123,30,34,.3);padding-bottom:8px}
+.side .item{display:flex;gap:14px;padding:16px 0;border-bottom:1px solid rgba(31,36,34,.1)}
+.side .item .n{font-size:26px;color:var(--gold-deep);min-width:34px}
+.side .item b{font-size:20px;font-weight:400;display:block}
+.side .item span{font-size:15px;color:var(--ink-faint)}
+.side .item .mini{width:64px;height:64px;border-radius:50%;background:radial-gradient(circle at 38% 32%,#fffbe8,var(--gold) 60%,#5a4310);flex:0 0 auto}
+.note-bar{position:absolute;left:90px;right:90px;bottom:40px;text-align:center;font-size:15px;letter-spacing:.22em;color:#9db3ac;text-transform:uppercase}
+/* ---- stage 3b: the composer ---- */
+.sheet{position:absolute;left:110px;top:120px;width:1700px;height:840px;background:linear-gradient(180deg,var(--card),var(--card-2));
+  border:2px solid var(--card-edge);border-radius:10px;color:var(--ink);padding:44px 56px;box-shadow:0 20px 50px rgba(0,0,0,.5)}
+.sheet h2{font-size:40px;font-weight:400;color:var(--teal-ink)}
+.sheet .sub{font-size:17px;color:var(--ink-faint);margin-top:6px}
+.sheet .grid{display:grid;grid-template-columns:1fr 1fr;gap:36px;margin-top:30px}
+.field{border-bottom:2px solid rgba(31,36,34,.18);padding:14px 0;font-size:24px}
+.field label{display:block;font-size:12px;letter-spacing:.26em;text-transform:uppercase;color:var(--ink-faint);margin-bottom:8px}
+.field .val{color:var(--ink)}
+.field .placeholder{color:var(--ink-faint);font-style:italic}
+.eras{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.era{border:2px solid rgba(123,30,34,.35);border-radius:999px;padding:12px 20px;font-size:17px;color:var(--oxblood);background:rgba(255,255,255,.5)}
+.era.on{background:var(--oxblood);color:#fdf6e6;border-color:var(--oxblood)}
+.actions{position:absolute;left:56px;right:56px;bottom:36px;display:flex;gap:18px;justify-content:flex-end;align-items:center}
+.btn{border-radius:12px;padding:22px 34px;font-size:22px;border:2px solid var(--oxblood);color:#fdf6e6;background:var(--oxblood)}
+.btn.ghost{background:transparent;color:var(--oxblood)}
+.btn.rec{display:flex;align-items:center;gap:14px}
+.btn.rec i{width:22px;height:22px;border-radius:50%;background:#fdf6e6;display:block}
+.foot{font-size:14px;color:var(--ink-faint);margin-right:auto}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="stage-label">Stage 1 · the wall, home board — the photo card carries a story seal (only when a story exists)</div>
+  <div class="holder"><div class="stage" id="s1">
+    <div class="hdr">
+      <div class="mark"><b>THE BURROW</b><span>FAMILY PORTAL</span></div>
+      <div class="pill"><span class="dot"></span><b>TIMER</b></div>
+      <div class="weather"><span class="sun"></span>72° &nbsp;Sunny</div>
+      <div class="right">
+        <div class="date">Saturday 28 November</div>
+        <div class="clock">11:39<i>AM</i></div>
+      </div>
+    </div>
+
+    <div class="card today">
+      <div class="kicker"><b>TODAY</b><em>4 things</em></div>
+      <div class="row">
+        <div class="time">3:30 PM</div><div class="face"></div>
+        <div class="who"><small>Next up</small>Maya's Piano Lesson</div>
+      </div>
+      <div class="row">
+        <div class="time">5:00 PM</div><div class="face"></div>
+        <div class="who">Leo's Soccer Practice</div>
+      </div>
+      <div class="more">+2 more (1 earlier)</div>
+      <div class="dinner"><span class="lab">Dinner</span>Crispy beef tacos<br><small>with cilantro lime rice</small></div>
+    </div>
+
+    <div class="card music">
+      <div class="kicker"><b>MUSIC</b></div>
+      <div class="now">
+        <div class="vinyl"></div>
+        <div><b>Nothing playing</b><span>Tap a list to play it in Kitchen</span></div>
+      </div>
+      <div class="btns"><span class="chip">Saturday Pancakes</span><span class="chip">Evening Acoustic</span><span class="chip">More</span><span class="chip">Rooms</span></div>
+    </div>
+
+    <div class="card tasks">
+      <div class="kicker"><b>TASKS</b><em>today · morning now</em></div>
+      <div class="grid">
+        <div class="kid"><div class="ring"><i>0 of 8</i></div><b>Maya</b><span class="koin">◉ 12</span></div>
+        <div class="kid"><div class="ring"><i>0 of 8</i></div><b>Leo</b><span class="koin">◉ 18</span></div>
+        <div class="kid"><div class="ring"><i>0 of 6</i></div><b>Nora</b><span class="koin">◉ 9</span></div>
+        <div class="kid"><div class="ring"><i>0 of 6</i></div><b>Eli</b><span class="koin">◉ 15</span></div>
+      </div>
+      <div class="foot">🏝 Summer Road Trip · 14 days</div>
+    </div>
+
+    <div class="card note">
+      <div class="marks">✩ ♡</div>
+      <div class="tap">Tap to read</div>
+    </div>
+
+    <div class="card photo">
+      <img src="../../client/public/demo/photo-1.jpg" alt="On this day">
+      <div class="lab">On this day · <b>2025</b></div>
+      <div class="seal">
+        <div class="orb"></div>
+        <div class="txt"><b>Grandma Ruth</b><span>Early 1960s · 2:41</span></div>
+      </div>
+    </div>
+
+    <div class="card week">
+      <div class="kicker"><b>THE WEEK</b><em>Philippians 4:6-8</em></div>
+      <div class="body">Be careful for nothing; but in every thing by prayer and supplication with thanksgiving let your requests be made known unto God…</div>
+      <div class="ref">Philippians 4:6-8</div>
+    </div>
+
+    <div class="dock">
+      <div class="door"><span class="glyph">▤</span><b>THE DAY</b><span>calendar · photos</span></div>
+      <div class="door"><span class="glyph">♡</span><b>FAMILY</b><span>tasks · verses</span></div>
+      <div class="door pat"><span class="orb"></span><b>PAT</b><span>lives on the kitchen wall</span></div>
+      <div class="door"><span class="glyph">⌂</span><b>THE HOUSE</b><span>the map · lights · spells</span></div>
+    </div>
+  </div></div>
+
+  <div class="stage-label">Stage 2 · touched, the story layer — the photo keeps its place, the family's words are at arm's length</div>
+  <div class="holder"><div class="stage">
+    <div class="card" style="left:48px;top:170px;width:712px;height:392px;opacity:.25"></div>
+    <div class="layer">
+      <div class="photo-big"><img src="../../client/public/demo/photo-1.jpg" alt="The farmhouse"></div>
+      <div class="story">
+        <div class="who"><div class="face"></div><div><span>Told by</span><b>Grandma Ruth</b></div></div>
+        <div class="quote">The farmhouse had no indoor plumbing until I was nine. We carried every drop up from the well, and in winter the dipper froze to the bucket.</div>
+        <div class="meta"><span class="tag">Early 1960s</span><span class="tag">Farmhouse, Iowa</span><span class="tag">Maya · Leo asked this</span></div>
+        <div class="told-by">Recorded 14 March 2023 · 2 min 41 s · listened by 4</div>
+        <div class="play">
+          <span class="tri"></span>
+          <div class="wave">
+            <i style="height:30%"></i><i style="height:62%"></i><i style="height:88%"></i><i style="height:44%"></i><i style="height:72%"></i><i style="height:96%"></i><i style="height:34%"></i><i style="height:58%"></i><i style="height:80%"></i><i style="height:40%"></i><i style="height:66%"></i><i style="height:92%"></i><i style="height:48%"></i><i style="height:70%"></i><i style="height:28%"></i><i style="height:54%"></i><i style="height:84%"></i><i style="height:38%"></i><i style="height:60%"></i><i style="height:76%"></i>
+          </div>
+          <span>2:41</span>
+        </div>
+      </div>
+    </div>
+  </div></div>
+
+  <div class="stage-label">Stage 3 · The Daily Burrow, idle — "Told this week" is the same masthead grammar as "On This Day"</div>
+  <div class="holder"><div class="stage">
+    <div class="paper">
+      <div class="masthead"><b>THE DAILY BURROW</b><span>Saturday 28 November · the house edition</span></div>
+      <div class="cols">
+        <div class="lead">
+          <img src="../../client/public/demo/photo-2.jpg" alt="lead">
+          <h2>Told this week: the winter the creek froze</h2>
+          <p>Grandpa Joe sat at the kitchen table on Tuesday and told the children about 1978 — the year the creek froze solid enough to walk to the Harpers' without touching the bridge. Nora asked whether the dog went too. He said the dog went first.</p>
+        </div>
+        <div class="side">
+          <h3>Told this week</h3>
+          <div class="item"><span class="n">01</span><div><b>Ruth · Early 1960s</b><span>“No indoor plumbing…” · 2:41</span></div></div>
+          <div class="item"><span class="n">02</span><div><b>Joe · 1978</b><span>“The creek froze solid…” · 1:12</span></div></div>
+          <div class="item"><span class="n">03</span><div><b>Aunt Deb · mid-90s</b><span>“The summer we drove to…” · 3:05</span></div></div>
+          <h3 style="margin-top:26px">On this day</h3>
+          <div class="item"><span class="n">04</span><div><b>1994, thirty-one years ago</b><span>Four photos · the porch swing</span></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="note-bar">touch anywhere to return to the kitchen board</div>
+  </div></div>
+
+  <div class="stage-label">Stage 4 · the composer (portal or phone) — three questions, an era chip, and an optional recording</div>
+  <div class="holder"><div class="stage">
+    <div class="sheet">
+      <h2>Tell the story</h2>
+      <div class="sub">Grandma Ruth is telling it. The photo stays where it lives; only her words are kept here.</div>
+      <div class="grid">
+        <div>
+          <div class="field"><label>Who is in it</label><div class="val">Grandma Ruth, the farmhouse</div></div>
+          <div class="field"><label>About when</label>
+            <div class="val">Early 1960s</div>
+            <div class="eras">
+              <span class="era">1940s</span><span class="era">1950s</span><span class="era on">Early 1960s</span>
+              <span class="era">mid-60s</span><span class="era">late-60s</span><span class="era">1970s</span>
+            </div>
+          </div>
+        </div>
+        <div>
+          <div class="field" style="min-height:210px"><label>What do you remember</label>
+            <div class="val">The farmhouse had no indoor plumbing until I was nine. We carried every drop up from the well, and in winter the dipper froze to the bucket.</div>
+          </div>
+        </div>
+      </div>
+      <div class="actions">
+        <div class="foot">Nothing leaves this house. The photo is an Immich id, not a copy.</div>
+        <span class="btn rec"><i></i>Record a voice note</span>
+        <span class="btn ghost">Ask someone else</span>
+        <span class="btn">Keep it</span>
+      </div>
+    </div>
+  </div></div>
+
+</div>
+<script>
+/* Mockup only: scale each 1920x1080 stage to the column, so the file reads the
+   same in a narrow preview pane and on the real wall. */
+(function fit(){
+  const page = document.querySelector('.page');
+  const apply = () => {
+    const w = page.clientWidth - 20;
+    document.documentElement.style.setProperty('--scale', Math.min(1, w / 1920).toFixed(4));
+  };
+  apply();
+  addEventListener('resize', apply);
+})();
+</script>
+</body>
+</html>
