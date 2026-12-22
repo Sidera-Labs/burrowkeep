@@ -9,6 +9,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { removeScratch } from '../lib/scratch.ts';
 import { createApp } from '../../server/app.ts';
 import { COOKIE } from '../../server/auth.ts';
 import { rid, sha256 } from '../../server/lib/ids.ts';
@@ -202,7 +203,9 @@ export function cleanupWall(): void {
 }
 
 export function removeWallDir(): void {
-  if (dir) rmSync(dir, { recursive: true, force: true });
+  // Retrying removal: on Windows a handle that is still closing makes rmSync throw
+  // EBUSY, which fails the test in its teardown after every assertion has passed.
+  if (dir) removeScratch(dir);
   dir = null;
 }
 

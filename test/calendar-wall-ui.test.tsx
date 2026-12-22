@@ -6,10 +6,20 @@
  * screens are rendered as markup. Real-browser measures are the lead's.
  */
 
-import { describe, expect, setSystemTime, test } from 'bun:test';
+import { afterEach, describe, expect, setSystemTime, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createElement } from 'react';
+
+// The wall's fence is an environment variable, and one test below sets it to name the
+// kitchen's network. Every test file in a run shares one process.env, so leaving that
+// value behind silently broke the wall tests in later files (the map and TV remote ones
+// failed in a full run and passed alone). Restore it after each test.
+const previousWallNets = process.env.BURROW_WALL_NETS;
+afterEach(() => {
+  if (previousWallNets === undefined) delete process.env.BURROW_WALL_NETS;
+  else process.env.BURROW_WALL_NETS = previousWallNets;
+});
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { WallPanel } from '../client/src/wall/contract.ts';
 import { DEFAULT_TIME } from '../client/src/wall/kit/pickers.ts';

@@ -774,8 +774,27 @@ describe('Daily Burrow Live-Photo pool and pre-warm (ISC-1, ISC-2, ISC-3, ISC-4,
   });
 });
 
-const realFfmpeg = Bun.which('ffmpeg');
-const realProbe = Bun.which('ffprobe');
+const foundFfmpeg = Bun.which('ffmpeg');
+const foundProbe = Bun.which('ffprobe');
+
+/**
+ * "This machine has one" has to mean it can actually run one. A managed Windows host
+ * answers `which` for binaries under an app-package directory and then refuses the
+ * spawn with EPERM, which made these three tests fail with an error that reads like a
+ * broken encoder. Ask once, and treat a refusal like an absence.
+ */
+function canRun(binary: string | null): string | null {
+  if (!binary) return null;
+  try {
+    const probe = Bun.spawnSync([binary, '-version'], { timeout: 10_000 });
+    return probe.exitCode === 0 ? binary : null;
+  } catch {
+    return null;
+  }
+}
+
+const realFfmpeg = canRun(foundFfmpeg);
+const realProbe = canRun(foundProbe);
 
 describe('a real ffmpeg, when this machine has one', () => {
   test.skipIf(!realFfmpeg || !realProbe)('a generated 2400-wide clip with a sound track becomes 1920-wide H.264 yuv420p, no audio, index first', async () => {
