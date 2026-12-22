@@ -535,14 +535,12 @@ async function api(db: DB, req: Request, url: URL, ip: string, secure: boolean):
     requireScope(actor, 'core:read');
     // A guest (or a guest's token) used to receive every member's login handle,
     // birthday, blurb and whether the account has a password (a security review
-    // finding). The family keeps the roster it draws from; a guest sees only who
-    // is in the house, and an agent sees what its person sees.
+    // finding). The family keeps the roster it draws from; a guest sees only who is
+    // in the house — and so does an unbound token, which acts for nobody at all.
     const full = namePeople(db, listUsers(db).filter((user) => user.role !== 'guest'), actorPerson(actor))
       .map(({ secret_hash: _drop, pronoun: _pronoun, called: _called, ...rest }) => rest);
     const viewer = actorPerson(actor);
-    const guestViewer = viewer
-      ? getUser(db, viewer)?.role === 'guest'
-      : false;
+    const guestViewer = viewer === null || getUser(db, viewer)?.role === 'guest';
     if (!guestViewer) return json(full);
     return json(full.map(({ id, name, glyph, role, slug }) => ({ id, name, glyph, role, slug })));
   }
@@ -733,13 +731,12 @@ export function staticFile(path: string, clientRoot = CLIENT_DIST, theme: () => 
       'x-frame-options': 'DENY',
       'referrer-policy': 'same-origin',
       'content-security-policy':
-        // `connect-src` must reach the wall's own voice bridge: the kitchen panel opens
-        // a WebSocket to the machine hosting it (contract.ts). Without it the wall's
-        // voice feed and timer bridge die silently — a policy that breaks the product
-        // is not a control (a security review caught this).
+        // `connect-src` must reach the wall's own voice bridge (ws://127.0.0.1:6055 in
+        // client/src/wall/contract.ts) but nothing wider: a wildcard would hand any
+        // injected script every service on loopback.
         "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; "
         + "style-src 'self' 'unsafe-inline'; script-src 'self'; "
-        + "connect-src 'self' ws://127.0.0.1:* ws://localhost:* http://127.0.0.1:*; "
+        + "connect-src 'self' ws://127.0.0.1:6055 ws://localhost:6055 http://127.0.0.1:6055; "
         + "frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
     },
   });

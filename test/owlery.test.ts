@@ -1159,14 +1159,19 @@ describe('owlery export and restore', () => {
       );
 
       const moduleFiles = owlery.exportContent(db);
-      expect(moduleFiles.map((file) => file.path)).toEqual([
+      const paths = moduleFiles.map((file) => file.path);
+      // The four fixed files, then one recording per letter — listed by content hash, so
+      // the media tail is compared sorted rather than in insertion order.
+      expect(paths.slice(0, 4)).toEqual([
         'owlery/letters.md',
         'owlery/letters.json',
         'owlery/owls.json',
         'owlery/care.json',
+      ]);
+      expect(paths.slice(4).sort()).toEqual([
         `owlery/media/${voice.id}.wav`,
         `owlery/media/${samVoice.id}.wav`,
-      ]);
+      ].sort());
       const lettersContent = moduleFiles.find(
         (file) => file.path === 'owlery/letters.json',
       )!.content!;

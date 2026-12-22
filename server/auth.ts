@@ -42,8 +42,13 @@ const MAX_FAILS_PER_IP = 20;
  * A hash to verify against when the username is unknown, so a stranger's attempt
  * costs the same time either way. Never matches: it is the hash of a random value
  * nobody holds.
+ *
+ * It must be the SAME algorithm real secrets use — a bcrypt decoy against argon2id
+ * hashes would cost a fraction of the time and hand the enumeration back in a
+ * different unit (a security review caught that the fix only removed the fast path).
  */
-const DUMMY_HASH = await Bun.password.hash(crypto.randomUUID(), 'bcrypt');
+export const PASSWORD_ALGORITHM = 'argon2id' as const;
+const DUMMY_HASH = await Bun.password.hash(crypto.randomUUID(), PASSWORD_ALGORITHM);
 
 /**
  * THE KEEPER-BY-PROXY SCOPES.
@@ -881,7 +886,8 @@ export function revokeToken(db: DB, id: string): boolean {
 }
 
 export async function hashSecret(secret: string): Promise<string> {
-  return Bun.password.hash(secret);
+  // The algorithm is named once, so the decoy above cannot drift from the real thing.
+  return Bun.password.hash(secret, PASSWORD_ALGORITHM);
 }
 
 export function assertPassword(secret: unknown): asserts secret is string {

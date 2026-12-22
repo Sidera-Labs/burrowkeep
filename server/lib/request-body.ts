@@ -12,12 +12,16 @@ const JSON_BODY_MAX = 256 * 1024;
 const UPLOAD_BODY_MAX = 64 * 1024 * 1024;
 
 /**
- * `req.formData()` with a ceiling. The declared length is checked by the caller;
- * this measures what a chunked body actually delivers, so a sender who omits
- * Content-Length cannot stream past the cap either.
+ * A request body read as text with a ceiling. `req.text()` buffers whatever arrives
+ * before anything can check it; this refuses the moment the body passes the cap.
  */
-async function readFormWithin(req: Request, maxBytes: number): Promise<FormData> {
-  if (!req.body) throw badRequest('expected a multipart upload');
+async function readTextWithin(req: Request, maxBytes: number): Promise<string> {
+  const bytes = await readBytesWithin(req, maxBytes);
+  return new TextDecoder().decode(bytes);
+}
+
+async function readBytesWithin(req: Request, maxBytes: number): Promise<Uint8Array> {
+  if (!req.body) return new Uint8Array(0);
   const reader = req.body.getReader();
   const chunks: Uint8Array[] = [];
   let received = 0;
@@ -26,7 +30,7 @@ async function readFormWithin(req: Request, maxBytes: number): Promise<FormData>
       const next = await reader.read();
       if (next.done) break;
       received += next.value.byteLength;
-      if (received > maxBytes) throw badRequest('that upload is too large');
+      if (received > maxBytes) throw badRequest('that request is too large');
       chunks.push(next.value);
     }
   } finally {
@@ -36,7 +40,19 @@ async function readFormWithin(req: Request, maxBytes: number): Promise<FormData>
   const body = new Uint8Array(received);
   let at = 0;
   for (const chunk of chunks) { body.set(chunk, at); at += chunk.byteLength; }
-  return new Response(body, {
+  return body;
+}
+
+/**
+ * `req.formData()` with a ceiling. The declared length is checked by the caller;
+ * this measures what a chunked body actually delivers, so a sender who omits
+ * Content-Length cannot stream past the cap either.
+ */
+async function readFormWithin(req: Request, maxBytes: number): Promise<FormData> {
+  const body = await readBytesWithin(req, maxBytes);
+  // Bun serves a Uint8Array as a body perfectly well; the DOM's BodyInit does not know
+  // that, so the view is widened rather than copied.
+  return new Response(body as unknown as BodyInit, {
     headers: { 'content-type': req.headers.get('content-type') ?? '' },
   }).formData();
 }
@@ -107,21 +123,16 @@ export async function readRequestBody(req: Request, options: JsonBodyOptions | B
     }
     return form;
   }
-  // Refuse a declared oversize before the body is buffered: `req.text()` reads the
-  // whole thing first, so a length check afterwards bounds nothing.
+  // Refuse a declared oversize before the body is buffered — and then measure what is
+  // actually delivered, because `req.text()` would otherwise read whatever a chunked
+  // sender sends. Only an honest Content-Length was bounded before.
   const declared = Number(req.headers.get('content-length') ?? Number.NaN);
   if (Number.isFinite(declared) && declared > JSON_BODY_MAX) {
     throw badRequest('that request is too large');
   }
   let parsed: unknown;
   try {
-    const raw = await req.text();
-    // A security review found JSON and multipart bodies buffered with no
-    // application cap (the binary branch above enforces one), and `/api/session`
-    // parses before it checks any credential. One cap for every JSON body: a
-    // family app has no legitimate megabyte request, and a stranger should not be
-    // able to make the process hold one.
-    if (raw.length > JSON_BODY_MAX) throw badRequest('that request is too large');
+    const raw = await readTextWithin(req, JSON_BODY_MAX);
     parsed = options.optional && !raw.trim() ? {} : JSON.parse(raw);
   } catch (error) {
     if (error instanceof HttpError) throw error;

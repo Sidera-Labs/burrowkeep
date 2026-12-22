@@ -21,7 +21,7 @@ WORKDIR /app
 COPY package.json bun.lock* ./
 RUN bun install --frozen-lockfile --production && bun pm cache rm
 
-COPY --from=build /app/dist ./dist
+COPY --from=build /app/client/dist ./client/dist
 COPY . .
 
 RUN mkdir -p /app/var && chown -R bun:bun /app && chmod 0777 /app/var
