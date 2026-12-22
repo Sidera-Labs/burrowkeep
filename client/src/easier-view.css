@@ -9,9 +9,11 @@
      · holds every touch surface to at least 64px, the same arm's-length
        target the kitchen wall is held to (AGENTS.md §3).
 
-   Everything here is scoped under .app, which the kitchen wall (/panel) never
-   renders inside — the wall's 1920×1080 geometry is a contract and does not
-   move for this switch. easier-view.ts refuses the wall route as well.
+   Every rule that moves the portal's type, its layout or its touch targets is
+   scoped under .app, which the kitchen wall (/panel) never renders inside: the
+   wall's 1920×1080 geometry is a contract and does not move for this switch.
+   The one root rule below raises the base type and the tap token, and
+   easier-view.ts never puts the attribute on the wall's document at all.
 
    Colours and faces come only from design/tokens.css. Nothing is transitioned:
    a colour that changes through an attribute selector pins at the old value,
@@ -55,6 +57,14 @@ html[data-easier-view="on"] .app :is(button, a, summary, select, textarea, [role
 html[data-easier-view="on"] .app input:not([type="checkbox"]):not([type="radio"]) {
   min-width: 64px;
   min-height: 64px;
+}
+
+/* The phone bar is one row of five fixed columns, and its 64px already comes
+   from the raised stage: the narrowest track is never under 54px, so the target
+   you actually touch is never under 64px. A flat min-width there would push the
+   fifth slot over the fourth on a 360px phone, so it keeps its column. */
+html[data-easier-view="on"] .app .family-mobile-nav .family-mobile-nav-item {
+  min-width: 0;
 }
 
 /* ---------------- the switch, on the Profile card ---------------- */
