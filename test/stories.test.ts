@@ -5,7 +5,7 @@ import { openDb } from '../server/db.ts';
 import { TextNormalization } from '../server/lib/text.ts';
 import { allMigrations, MODULES, navigation } from '../server/modules/index.ts';
 import { stories } from '../server/modules/stories/index.ts';
-import { peopleInDb } from '../server/lib/restore.ts';
+import { peopleInDb, markerRowsByLine } from '../server/lib/restore.ts';
 import { referencedMedia } from '../server/media.ts';
 import { seedUsers, userId } from '../server/seed.ts';
 
@@ -451,6 +451,39 @@ describe('a story that is heard', () => {
     })) as { voice_media_id: string | null; seconds: number | null };
     expect(cleared.voice_media_id).toBeNull();
     expect(cleared.seconds).toBeNull();
+  });
+
+  test('a voice length with no recording is exported as neither, so the archive still restores', async () => {
+    const db = openDb(':memory:', allMigrations());
+    seedUsers(db);
+    const ruth = actor(userId('Alex'));
+    // Only a hand-edited database can hold this shape: the routes always take the pair
+    // together. Export used to write it through, and restore then refused the whole
+    // archive as malformed — one poisoned row and the family's only backup is dead.
+    db.query(
+      `INSERT INTO stories_items
+         (id, teller, title, body_text, era_label, era_year, asset_id,
+          voice_media_id, seconds, created_at, edited_at, deleted_at)
+       VALUES ('sto_half_voice', ?, 'Half a voice', 'words', NULL, NULL, NULL, NULL, 161, ?, NULL, NULL)`,
+    ).run(userId('Alex'), '2026-09-01T10:00:00.000Z');
+
+    const files = stories.exportContent(db);
+    const shelf = files.find((file) => file.path === 'stories/shelf.md')!.content!;
+    expect(shelf).toContain('- Voice: —');
+    expect(shelf).not.toContain('(media null)');
+
+    // The marker says the same thing the prose does.
+    const row = markerRowsByLine(shelf, 'stories-item', (i) => `marker ${i}`)[0]!;
+    expect(row.voice_media_id).toBeNull();
+    expect(row.seconds).toBeNull();
+
+    // And it round-trips: the same archive restores into an empty house.
+    const target = openDb(':memory:', allMigrations());
+    seedUsers(target);
+    stories.restore!(target, files, peopleInDb(target), new TextNormalization());
+    expect(target.query('SELECT voice_media_id, seconds FROM stories_items WHERE id = ?').get('sto_half_voice'))
+      .toEqual({ voice_media_id: null, seconds: null });
+    expect(ruth).toBeDefined();
   });
 
   test('the export names the sound and its length, and the round trip keeps them', async () => {

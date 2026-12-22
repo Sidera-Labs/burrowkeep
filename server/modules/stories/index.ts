@@ -401,11 +401,18 @@ function exportStories(db: DB): ExportFile[] {
     .all();
   const stories = rows
     .map((row) => {
+      // A voice is a recording AND a length, or neither. A row that carries only one of
+      // them (possible only through a hand-edited database, never through the routes)
+      // would be written here and then refused by restore as malformed — which turns a
+      // poisoned row into a backup that cannot be restored at all. Export the pair that
+      // the routes would have written.
+      const voiceMediaId = row.voice_media_id ?? null;
+      const seconds = voiceMediaId === null ? null : row.seconds;
       const when = row.era_label ? `${row.era_label} (${row.era_year ?? '—'})` : '—';
       const deleted = row.deleted_at ?? '—';
-      const heard = row.seconds === null
+      const heard = seconds === null
         ? '—'
-        : `${Math.floor(row.seconds / 60)}:${String(row.seconds % 60).padStart(2, '0')} (media ${row.voice_media_id})`;
+        : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')} (media ${voiceMediaId})`;
       return (
         `## ${row.title}\n\n` +
         `- Told by: ${row.teller_name}\n` +
@@ -419,7 +426,7 @@ function exportStories(db: DB): ExportFile[] {
         `<!-- stories-item:${encodeMarker({
           id: row.id, teller: row.teller, title: row.title, body_text: row.body_text,
           era_label: row.era_label, era_year: row.era_year, asset_id: row.asset_id,
-          voice_media_id: row.voice_media_id, seconds: row.seconds,
+          voice_media_id: voiceMediaId, seconds,
           created_at: row.created_at, edited_at: row.edited_at, deleted_at: row.deleted_at,
         })} -->`
       );
