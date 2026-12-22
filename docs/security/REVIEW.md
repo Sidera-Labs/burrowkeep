@@ -96,6 +96,8 @@ entries with no `vite`, `postcss` or `rollup`.
 
 ## Verified by running it
 
+- **The whole suite is green**: 3,599 pass, 0 fail, 3 skipped (this host refuses to
+  spawn `ffmpeg` even though it is on PATH — `EPERM` under an app-package directory).
 - **The restore drill passes** on the seeded house, both generations, with generation 2's
   export byte-identical: `live → export → restore` and `generation 1 → export → restore`.
   It failed before this round with `stories item marker 0 is malformed` — the exporter
