@@ -12,7 +12,8 @@
  * script does not yet know the two cues is never sent them.
  */
 import { afterEach, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
+import { removeScratch } from './lib/scratch.ts';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { exportTasks, restoreTasks } from '../server/modules/tasks/restore.ts';
@@ -261,7 +262,9 @@ test('C44: the lock and unlock cues are moment rows and wait their turn in the s
 
 async function withFile(run: (path: string) => Promise<void>) {
   const dir = mkdtempSync(join(tmpdir(), 'zone-lock-'));
-  try { await run(join(dir, 'burrow.sqlite')); } finally { rmSync(dir, { recursive: true, force: true }); }
+  // Windows holds the database file a tick past close(): removeScratch waits
+  // for it rather than reporting the hook as a failure over a green test.
+  try { await run(join(dir, 'burrow.sqlite')); } finally { removeScratch(dir); }
 }
 const restart = async (h: House) => { const before = h.cues().length; h.down(); h.up(); await zoneSettled(h.app.db); return h.cues().slice(before).map(c => c.variables); };
 

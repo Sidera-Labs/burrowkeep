@@ -4,7 +4,8 @@
  * 30-minute session is walked moment by moment without waiting for it.
  */
 import { afterEach, expect, setSystemTime, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
+import { removeScratch } from './lib/scratch.ts';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApp } from '../server/app.ts';
@@ -268,7 +269,7 @@ test('C15: the clock lives in the database: a restart resumes the session and sk
     expect(v.last).toMatchObject({ id, outcome: 'buzzer', ended_at: new Date(T0 + 30 * MIN).toISOString() });
     expect(h.cues().at(-1)!.variables).toEqual({ cue: 'buzzer', message: '' });
     expect(h.pending()).toEqual([]);
-  } finally { rmSync(dir, { recursive: true, force: true }); }
+  } finally { removeScratch(dir); }
 });
 
 test('C15: the live timer never holds the process open and stops with the clock; createApp alone arms nothing', () => {

@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from 'bun:test';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { removeScratch } from './lib/scratch.ts';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openDb, type DB } from '../server/db.ts';
@@ -14,7 +15,10 @@ const roots: string[] = [];
 const dbs: DB[] = [];
 afterEach(() => {
   for (const db of dbs.splice(0)) db.close();
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  // A bun:sqlite handle outlives close() by a tick on Windows; the scratch
+  // folder is removed with retries so a green suite is not reported as a
+  // failing hook (the audit's largest single failure class).
+  for (const root of roots.splice(0)) removeScratch(root);
 });
 function setup() {
   const root = mkdtempSync(join(tmpdir(), 'burrow-guided-records-'));

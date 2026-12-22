@@ -498,8 +498,26 @@ ${table}
       networkAttempts,
     };
   } finally {
-    rmSync(tmp, { recursive: true, force: true });
+    // Windows cannot unlink a file a handle still holds, and a bun:sqlite handle
+    // outlives `close()` by a tick: the sweep's own scratch folder is removed with
+    // a few retries rather than left behind (or thrown over the whole audit).
+    removeScratch(tmp);
     unseal();
+  }
+}
+
+/** `rm -rf` that waits for Windows to let go of the file. */
+function removeScratch(dir: string): void {
+  for (let attempt = 0; attempt < 8; attempt++) {
+    try {
+      rmSync(dir, { recursive: true, force: true });
+      return;
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code !== 'EBUSY' && code !== 'EPERM' && code !== 'ENOTEMPTY') throw error;
+      if (attempt === 7) return;
+      Bun.sleepSync(25);
+    }
   }
 }
 
