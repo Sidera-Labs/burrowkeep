@@ -9,13 +9,6 @@ import { seedUsers, userId } from '../server/seed.ts';
 
 // The kitchen wall's music routes (run ISA burrow-wall-command-center F5, pass 2).
 afterEach(() => configureHomeAssistant(null));
-// The wall's panel routes are fenced to the kitchen's networks. Name loopback here, as
-// the wall fixtures elsewhere do: the suite shares one process.env, and a file earlier
-// in the run can leave another network behind (which made all fourteen of these fail
-// in the full run while passing alone).
-const savedNets = process.env.BURROW_WALL_NETS;
-process.env.BURROW_WALL_NETS = '127.0.0.1';
-afterEach(() => { if (savedNets === undefined) delete process.env.BURROW_WALL_NETS; else process.env.BURROW_WALL_NETS = savedNets; });
 
 const id22 = (n: number) => String(n).padStart(22, '0');
 const playlist = (n: number, title = `Playlist ${n}`) => ({ id: `spotify:playlist:${id22(n)}`, type: 'playlist', title, subtitle: 'Fixture', art: null });
@@ -37,6 +30,10 @@ function musicApp() {
 
 async function setup() {
   const f = houseFixture(); await f.client.start(); configureHomeAssistant(f.client);
+  // Set AFTER the fixture: houseFixture() resets the environment from its own snapshot,
+  // which would wipe a value set at import time. The panel's writes are fenced, and
+  // these tests knock from loopback.
+  process.env.BURROW_WALL_NETS = '127.0.0.1';
   const m = musicApp();
   const wall = async (path: string, body?: unknown, status = 200) => {
     const r = await m.app.fetch(new Request(`http://burrow.local/api/panel/m/music${path}`, {
