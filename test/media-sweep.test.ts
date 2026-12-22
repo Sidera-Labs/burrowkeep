@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join, relative, sep } from 'node:path';
 import { createApp } from '../server/app.ts';
 import { rid } from '../server/lib/ids.ts';
 import { referencedMedia, sweepUnreferencedMedia } from '../server/media.ts';
@@ -244,8 +244,11 @@ describe('the sweep has one call site', () => {
     const root = join(import.meta.dir, '..', 'server');
     const files = serverFiles(root);
     expect(files.length).toBeGreaterThan(20);
-    expect(files.some((f) => f.endsWith('/app.ts'))).toBe(true);
-    expect(files.some((f) => f.endsWith('/restore-drill.ts'))).toBe(true);
+    // `basename`, not a `'/name'` suffix: on Windows `join` hands back
+    // backslashes, and a suffix test against '/' can never pass there — which
+    // made this whole assertion fail on a checkout where the corpus was fine.
+    expect(files.some((f) => basename(f) === 'app.ts')).toBe(true);
+    expect(files.some((f) => basename(f) === 'restore-drill.ts')).toBe(true);
 
     const callers = files.filter((f) => {
       const src = readFileSync(f, 'utf8');
@@ -253,7 +256,7 @@ describe('the sweep has one call site', () => {
       return /(?<!export function )\bsweepUnreferencedMedia\s*\(/.test(src);
     });
 
-    expect(callers.map((f) => f.slice(root.length + 1)).sort()).toEqual([
+    expect(callers.map((f) => relative(root, f).split(sep).join('/')).sort()).toEqual([
       'media-sweep.ts',
     ]);
   });

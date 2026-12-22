@@ -22,15 +22,19 @@ import {
   normalizeInkPoint,
   placeStamp,
   positionedTextAcceptsGrowth,
-  recorderCanStart,
-  recorderCanRequest,
-  recorderCompletionOwns,
   removeStamp,
   moveInkGesture,
-  requestRecorderStop,
   voiceCountdown,
   voiceLength,
 } from '../client/src/screens/Owlery.tsx';
+// The recorder's lifecycle machine moved to its own module when the stories
+// module needed the same recorder; the tests follow the code, not the screen.
+import {
+  recorderCanStart,
+  recorderCanRequest,
+  recorderCompletionOwns,
+  requestRecorderStop,
+} from '../client/src/voice-recorder.ts';
 import type { BurrowModule } from '../server/module.ts';
 import {
   allOwls,
@@ -151,8 +155,21 @@ beforeAll(() => {
   tmp = mkdtempSync(join(tmpdir(), 'burrow-owlery-test-'));
 });
 
-afterAll(() => {
-  rmSync(tmp, { recursive: true, force: true });
+afterAll(async () => {
+  // Windows refuses to unlink a file a handle still holds, and a bun:sqlite
+  // handle outlives the test that opened it by a tick. Retry the scratch-folder
+  // removal instead of failing a suite whose every assertion passed.
+  for (let attempt = 0; attempt < 6; attempt++) {
+    try {
+      rmSync(tmp, { recursive: true, force: true });
+      return;
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code !== 'EBUSY' && code !== 'EPERM' && code !== 'ENOTEMPTY') throw error;
+      if (attempt === 5) return;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+  }
 });
 
 describe('owlery registry and schema', () => {
@@ -1744,13 +1761,27 @@ describe('owlery client surface contract', () => {
     expect(source).toContain('viewBox="0 0 1000 1000"');
     expect(source).toContain('api.sendLetter(');
     expect(source).toMatch(/await api\.sendLetter\([\s\S]*?await api\.mailbox\(\)/);
-    expect(source).toContain("navigator.mediaDevices.getUserMedia({ audio: true })");
-    expect(source).toContain('new MediaRecorder(');
-    expect(source).toContain('api.uploadMedia(');
-    expect(source).toContain('60_000');
-    expect(source).toContain('.getTracks().forEach');
-    expect(source).toContain('clearInterval(');
-    expect(source).toContain('clearTimeout(');
+    // The recorder moved into one shared hook when the stories module needed the
+    // same machine: the screen asks for a 60-second take, and the hook owns the
+    // microphone, the upload, and the cleanup a vanished screen demands.
+    expect(source).toContain('useVoiceNote({');
+    expect(source).toContain('maxSeconds: 60,');
+    const recorderSource = readFileSync(
+      new URL('../client/src/use-voice-note.ts', import.meta.url),
+      'utf8',
+    );
+    expect(recorderSource).toContain('navigator.mediaDevices.getUserMedia({ audio: true })');
+    expect(recorderSource).toContain('new MediaRecorder(');
+    expect(recorderSource).toContain('api.uploadMedia(');
+    expect(recorderSource).toContain('maxSeconds * 1000');
+    expect(recorderSource).toContain('.getTracks().forEach');
+    // The timers belong to the lifecycle machine the tests below exercise.
+    const machineSource = readFileSync(
+      new URL('../client/src/voice-recorder.ts', import.meta.url),
+      'utf8',
+    );
+    expect(machineSource).toContain('clearInterval(');
+    expect(machineSource).toContain('clearTimeout(');
     expect(source).toContain('mountedRef.current = true;');
     expect(source).toContain('letterSentRef.current');
     expect(source).toContain('sentAwaitingMailbox');
@@ -1759,7 +1790,7 @@ describe('owlery client surface contract', () => {
     expect(source).toContain('if (!positionedTextAcceptsGrowth(');
     expect(source).not.toContain('scrollHeight > event.currentTarget.clientHeight');
     expect(source).toContain('The parchment is full — this letter is ready to fly.');
-    expect(source).toContain('requestingVoice');
+    expect(source).toContain('recorder.requesting');
     expect(source).toContain('Asking for the microphone…');
     expect(source).toContain('your microphone did not open — please ask a grown-up to check it');
     expect(source).toContain('const draftLocked = pending || sentAwaitingMailbox;');
@@ -1767,8 +1798,8 @@ describe('owlery client surface contract', () => {
     expect(source).toContain("tabIndex={tool === 'draw' && !draftLocked ? 0 : -1}");
     expect(source).toContain('disabled={draftLocked || stamps.length >= 10}');
     expect(source).toContain('disabled={disabled || requesting || uploading}');
-    expect(source).toContain('requesting={requestingVoice}');
-    expect(source).toContain('uploading={uploadingVoice}');
+    expect(source).toContain('requesting={recorder.requesting}');
+    expect(source).toContain('uploading={recorder.uploading}');
     expect(source.match(/disabled=\{draftLocked\}/g)?.length ?? 0).toBeGreaterThanOrEqual(8);
     expect(source.match(/if \(draftLocked\) return;/g)?.length ?? 0).toBeGreaterThanOrEqual(5);
     expect(source).not.toContain('disabled={sentAwaitingMailbox}');

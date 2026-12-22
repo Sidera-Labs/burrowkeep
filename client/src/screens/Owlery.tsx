@@ -8,6 +8,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react';
+import { useVoiceNote } from '../use-voice-note.ts';
 import {
   api,
   isRefusal,
@@ -493,55 +494,12 @@ export function voiceCountdown(elapsedSeconds: number): string | null {
   return elapsed < 50 ? null : voiceLength(Math.max(0, 60 - elapsed));
 }
 
-export type RecorderLifecycle = {
-  generation: number;
-  phase: 'recording' | 'stopping';
-  discarded: boolean;
-};
+// The recorder's lifecycle machine lives in `client/src/voice-recorder.ts`
+// now: the stories module needed the same recorder, so the part that makes
+// recording safe (one take owns the UI; a stale stop cannot upload over a
+// newer take) is shared and unit-tested there. `useVoiceNote` drives it.
 
-export function requestRecorderStop(
-  lifecycle: RecorderLifecycle,
-  discard: boolean,
-): { lifecycle: RecorderLifecycle; shouldStop: boolean } {
-  return {
-    lifecycle: {
-      ...lifecycle,
-      phase: 'stopping',
-      discarded: lifecycle.discarded || discard,
-    },
-    shouldStop: lifecycle.phase === 'recording',
-  };
-}
-
-export function recorderCanStart(lifecycle: RecorderLifecycle | null): boolean {
-  return lifecycle === null;
-}
-
-export function recorderCanRequest(
-  requesting: boolean,
-  uploading: boolean,
-  lifecycle: RecorderLifecycle | null,
-): boolean {
-  return !requesting && !uploading && recorderCanStart(lifecycle);
-}
-
-export function recorderCompletionOwns(
-  activeGeneration: number | null,
-  completingGeneration: number,
-): boolean {
-  return activeGeneration === completingGeneration;
-}
-
-type RecordingSession = {
-  lifecycle: RecorderLifecycle;
-  recorder: MediaRecorder;
-  stream: MediaStream;
-  chunks: Blob[];
-  interval: ReturnType<typeof setInterval> | null;
-  hardStop: ReturnType<typeof setTimeout> | null;
-  startedAt: number;
-  finalized: boolean;
-};
+export type { RecorderLifecycle } from '../voice-recorder.ts';
 
 type CanvasDragTarget =
   | { kind: 'stamp'; id: string; origin: PositionedStamp }
@@ -954,21 +912,19 @@ function ComposeView({
   const [stampGhost, setStampGhost] = useState<StampGhost | null>(null);
   const [tool, setTool] = useState<'write' | 'draw' | 'stamp'>('write');
   const [voice, setVoice] = useState<DraftVoice | null>(null);
-  const [recording, setRecording] = useState(false);
-  const [voiceElapsed, setVoiceElapsed] = useState(0);
-  const [requestingVoice, setRequestingVoice] = useState(false);
-  const [uploadingVoice, setUploadingVoice] = useState(false);
+  // ONE recorder for the whole house (`client/src/use-voice-note.ts`). A letter's
+  // voice caps at 60 s; the machine that keeps an abandoned take from uploading
+  // over the take that replaced it is the same one the shelf uses.
+  const recorder = useVoiceNote({
+    maxSeconds: 60,
+    noMicrophoneMessage: 'your microphone did not open — please ask a grown-up to check it',
+    uploadFailedMessage: 'your owl could not hear that voice — please try once more',
+  });
   const [sentAwaitingMailbox, setSentAwaitingMailbox] = useState(false);
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const draftLocked = pending || sentAwaitingMailbox;
   const text = positionedTextBodyText(textBoxes);
-  const [voiceSupported] = useState(
-    () =>
-      typeof MediaRecorder !== 'undefined' &&
-      typeof navigator !== 'undefined' &&
-      typeof navigator.mediaDevices?.getUserMedia === 'function',
-  );
 
   const pointerRef = useRef<number | null>(null);
   const parchmentRef = useRef<HTMLDivElement | null>(null);
@@ -976,198 +932,19 @@ function ComposeView({
   const dragSessionRef = useRef<CanvasDragSession | null>(null);
   const keyboardDrawingRef = useRef(false);
   const keyboardPointRef = useRef<[number, number]>([500, 500]);
-  const sessionRef = useRef<RecordingSession | null>(null);
-  const startingRecordingRef = useRef(false);
-  const uploadingVoiceRef = useRef(false);
-  const recordingGenerationRef = useRef(0);
   const letterSentRef = useRef(false);
   const mountedRef = useRef(true);
 
-  function clearSessionTimers(session: RecordingSession) {
-    if (session.interval !== null) {
-      clearInterval(session.interval);
-      session.interval = null;
+  // A finished take becomes this letter's voice; a failure becomes its notice.
+  useEffect(() => {
+    if (recorder.media && recorder.duration !== null) {
+      setVoice({ media_id: recorder.media.id, seconds: recorder.duration });
     }
-    if (session.hardStop !== null) {
-      clearTimeout(session.hardStop);
-      session.hardStop = null;
-    }
-  }
+  }, [recorder.media, recorder.duration]);
 
-  function releaseSessionTracks(session: RecordingSession) {
-    session.stream.getTracks().forEach((track) => track.stop());
-  }
-
-  function elapsedRecordingSeconds(session: RecordingSession): number {
-    return Math.min(
-      60,
-      Math.max(1, Math.round((Date.now() - session.startedAt) / 1000)),
-    );
-  }
-
-  async function finishRecording(session: RecordingSession) {
-    if (session.finalized) return;
-    session.finalized = true;
-
-    const generation = session.lifecycle.generation;
-    const seconds = elapsedRecordingSeconds(session);
-    const chunks = [...session.chunks];
-    session.chunks = [];
-    clearSessionTimers(session);
-    releaseSessionTracks(session);
-
-    const activeGeneration = sessionRef.current?.lifecycle.generation ?? null;
-    const ownsActiveCapture = recorderCompletionOwns(activeGeneration, generation);
-    if (ownsActiveCapture) sessionRef.current = null;
-    if (mountedRef.current && ownsActiveCapture) {
-      setRecording(false);
-      setVoiceElapsed(seconds);
-    }
-    if (!ownsActiveCapture || session.lifecycle.discarded || !mountedRef.current) return;
-    if (chunks.length === 0) {
-      setNotice('your owl could not hear that voice — please try once more');
-      return;
-    }
-
-    const mime =
-      session.recorder.mimeType || chunks.find((chunk) => chunk.type)?.type || 'audio/webm';
-    const extension = mime.includes('mp4')
-      ? 'm4a'
-      : mime.includes('ogg')
-        ? 'ogg'
-        : mime.includes('mpeg')
-          ? 'mp3'
-          : mime.includes('wav')
-            ? 'wav'
-            : 'webm';
-    const file = new File(chunks, `owlery-voice.${extension}`, { type: mime });
-
-    uploadingVoiceRef.current = true;
-    setUploadingVoice(true);
-    try {
-      const media = await api.uploadMedia(file);
-      if (
-        mountedRef.current &&
-        recorderCompletionOwns(recordingGenerationRef.current, generation)
-      ) {
-        setVoice({ media_id: media.id, seconds });
-      }
-    } catch (error) {
-      if (
-        mountedRef.current &&
-        recorderCompletionOwns(recordingGenerationRef.current, generation)
-      ) {
-        setNotice(error instanceof Error ? error.message : 'that voice did not upload');
-      }
-    } finally {
-      if (recorderCompletionOwns(recordingGenerationRef.current, generation)) {
-        uploadingVoiceRef.current = false;
-      }
-      if (
-        mountedRef.current &&
-        recorderCompletionOwns(recordingGenerationRef.current, generation)
-      ) {
-        setUploadingVoice(false);
-      }
-    }
-  }
-
-  function stopRecording(discard: boolean) {
-    if (draftLocked) return;
-    const session = sessionRef.current;
-    if (!session) {
-      if (!discard) return;
-      recordingGenerationRef.current += 1;
-      uploadingVoiceRef.current = false;
-      setVoice(null);
-      setVoiceElapsed(0);
-      setUploadingVoice(false);
-      return;
-    }
-
-    const stop = requestRecorderStop(session.lifecycle, discard);
-    session.lifecycle = stop.lifecycle;
-    if (discard) {
-      setVoice(null);
-      setVoiceElapsed(0);
-    }
-    clearSessionTimers(session);
-    if (!stop.shouldStop) return;
-    if (session.recorder.state !== 'inactive') session.recorder.stop();
-    else void finishRecording(session);
-  }
-
-  async function startRecording() {
-    if (!voiceSupported || draftLocked || !recorderCanRequest(
-      startingRecordingRef.current,
-      uploadingVoiceRef.current,
-      sessionRef.current?.lifecycle ?? null,
-    )) {
-      return;
-    }
-    startingRecordingRef.current = true;
-    setRequestingVoice(true);
-    setNotice(null);
-    const generation = recordingGenerationRef.current + 1;
-    recordingGenerationRef.current = generation;
-
-    let stream: MediaStream | null = null;
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      if (
-        !mountedRef.current ||
-        !recorderCompletionOwns(recordingGenerationRef.current, generation) ||
-        !recorderCanStart(sessionRef.current?.lifecycle ?? null)
-      ) {
-        stream.getTracks().forEach((track) => track.stop());
-        return;
-      }
-
-      const recorder = new MediaRecorder(stream);
-      const session: RecordingSession = {
-        lifecycle: { generation, phase: 'recording', discarded: false },
-        recorder,
-        stream,
-        chunks: [],
-        interval: null,
-        hardStop: null,
-        startedAt: Date.now(),
-        finalized: false,
-      };
-
-      recorder.ondataavailable = (event) => {
-        if (event.data.size > 0) session.chunks.push(event.data);
-      };
-      recorder.onerror = () => {
-        if (mountedRef.current) {
-          setNotice('your owl could not hear that voice — please try once more');
-        }
-        stopRecording(true);
-      };
-      recorder.onstop = () => {
-        void finishRecording(session);
-      };
-
-      recorder.start();
-      sessionRef.current = session;
-      setVoice(null);
-      setVoiceElapsed(0);
-      setRecording(true);
-      session.interval = setInterval(() => {
-        if (mountedRef.current) setVoiceElapsed(elapsedRecordingSeconds(session));
-      }, 250);
-      session.hardStop = setTimeout(() => stopRecording(false), 60_000);
-    } catch (error) {
-      stream?.getTracks().forEach((track) => track.stop());
-      if (mountedRef.current) {
-        setRecording(false);
-        setNotice('your microphone did not open — please ask a grown-up to check it');
-      }
-    } finally {
-      startingRecordingRef.current = false;
-      if (mountedRef.current) setRequestingVoice(false);
-    }
-  }
+  useEffect(() => {
+    if (recorder.error) setNotice(recorder.error);
+  }, [recorder.error]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -1176,16 +953,8 @@ function ComposeView({
       const dragSession = dragSessionRef.current;
       dragSessionRef.current = null;
       if (dragSession?.holdTimer != null) clearTimeout(dragSession.holdTimer);
-      recordingGenerationRef.current += 1;
-      startingRecordingRef.current = false;
-      uploadingVoiceRef.current = false;
-      const session = sessionRef.current;
-      sessionRef.current = null;
-      if (!session) return;
-      session.lifecycle = requestRecorderStop(session.lifecycle, true).lifecycle;
-      clearSessionTimers(session);
-      if (session.recorder.state !== 'inactive') session.recorder.stop();
-      releaseSessionTracks(session);
+      // A recording in flight is the shared hook's to release: it discards on
+      // unmount without uploading, which is the rule this screen had by hand.
     };
   }, []);
 
@@ -1552,9 +1321,9 @@ function ComposeView({
     event.preventDefault();
     if (
       pending ||
-      uploadingVoice ||
-      recording ||
-      requestingVoice ||
+      recorder.uploading ||
+      recorder.state === 'recording' ||
+      recorder.requesting ||
       (!letterSentRef.current &&
         (mailbox.owl_away || !canSendDraft(audience, text, strokes, stamps, voice)))
     ) {
@@ -1614,9 +1383,9 @@ function ComposeView({
   const ready =
     (sentAwaitingMailbox && !pending) ||
     (!pending &&
-      !requestingVoice &&
-      !uploadingVoice &&
-      !recording &&
+      !recorder.requesting &&
+      !recorder.uploading &&
+      recorder.state !== 'recording' &&
       !mailbox.owl_away &&
       canSendDraft(audience, text, strokes, stamps, voice));
 
@@ -1902,14 +1671,17 @@ function ComposeView({
               ✪ Stamp
             </button>
             <VoiceToolControls
-              supported={voiceSupported}
-              recording={recording}
-              elapsed={voiceElapsed}
+              supported={recorder.supported}
+              recording={recorder.state === 'recording'}
+              elapsed={recorder.seconds}
               disabled={draftLocked}
-              requesting={requestingVoice}
-              uploading={uploadingVoice}
-              startRecording={() => void startRecording()}
-              stopRecording={stopRecording}
+              requesting={recorder.requesting}
+              uploading={recorder.uploading}
+              startRecording={() => { if (!draftLocked) void recorder.start(); }}
+              stopRecording={(discard) => {
+                if (draftLocked) return;
+                if (discard) { setVoice(null); void recorder.discard(); } else void recorder.stop();
+              }}
             />
           </div>
 
@@ -1957,11 +1729,11 @@ function ComposeView({
             ))}
           </div>
 
-          {requestingVoice ? (
+          {recorder.requesting ? (
             <p className="ow-voice-status" aria-live="polite">Asking for the microphone…</p>
           ) : null}
 
-          {uploadingVoice ? (
+          {recorder.uploading ? (
             <p className="ow-voice-status" aria-live="polite">Your voice is joining the letter…</p>
           ) : null}
           {voice ? (
@@ -1969,7 +1741,7 @@ function ComposeView({
               from={me.name}
               voice={voice}
               draft
-              onRemove={() => stopRecording(true)}
+              onRemove={() => { setVoice(null); void recorder.discard(); }}
               removeDisabled={draftLocked}
             />
           ) : null}
@@ -1982,7 +1754,7 @@ function ComposeView({
           <button className="cta ow-compose-send" type="submit" disabled={!ready}>
             {sentAwaitingMailbox
               ? 'Try the mailbox again'
-              : recording ? 'Finish your recording first' : `Give it to ${mailbox.owl.name}`}
+              : recorder.state === 'recording' ? 'Finish your recording first' : `Give it to ${mailbox.owl.name}`}
           </button>
         </form>
         <p className="ow-quiet">

@@ -69,7 +69,7 @@ export function Stories({ me }: { me: Person }) {
       setTitle('');
       setBody('');
       setEra(null);
-      voice.discard();
+      void voice.discard();
       await load();
     } catch (error) {
       setNotice(message(error));
@@ -159,7 +159,7 @@ export function Stories({ me }: { me: Person }) {
               <span className="stories-recording" role="status">
                 Voice note kept · {voice.duration === null ? '' : clock(voice.duration)}
               </span>
-              <button type="button" className="stories-heard-btn" onClick={voice.discard}>
+              <button type="button" className="stories-heard-btn" onClick={() => void voice.discard()}>
                 Record again
               </button>
             </>
