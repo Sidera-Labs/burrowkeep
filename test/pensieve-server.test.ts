@@ -152,7 +152,9 @@ describe('F0 · registry and family-only (C1, C2, C3)', () => {
     const home = await h.json('/api/home', 'guest');
     expect('pensieve' in home.body.widgets).toBe(false);
     const routes = pensieve.routes;
-    expect(routes.length).toBe(18); // C42-C43: /years, /year/:year and /today/:year joined the ten; Phase 56 C1: GET /faces and its two PUTs; lane F: GET and PUT /front
+    // Phase 5: GET /hearts and the PUT and DELETE on /hearts/:asset joined it,
+    // because a heart is a family act (the wall has no person to love anything).
+    expect(routes.length).toBe(21); // C42-C43: /years, /year/:year and /today/:year joined the ten; Phase 56 C1: GET /faces and its two PUTs; lane F: GET and PUT /front
     for (const route of routes) {
       const path = P + route.path.replace(':id', h.lib.y24[0]!.id).replace(':personId', PEOPLE.nora.id);
       const r = await h.json(path, 'guest', route.method === 'GET' ? {} : { method: route.method, body: { userId: null } });
@@ -666,13 +668,17 @@ describe('F4 · Immich stays the record (C26, C27, C28)', () => {
   test('C27: every other pensieve table is transient and named with a reason; the mapping is counted', async () => {
     const h = await synced();
     const tables = h.db.query<{ name: string }, []>("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'pensieve_%' ORDER BY name").all().map((r) => r.name);
-    expect(tables).toEqual(['pensieve_cache', 'pensieve_faces', 'pensieve_front', 'pensieve_people', 'pensieve_sync']);
+    // Phase 5's hearts are the second durable table: a heart is a fact about a
+    // person, not a cache, so it is exported and counted like the mapping.
+    expect(tables).toEqual(['pensieve_cache', 'pensieve_faces', 'pensieve_front', 'pensieve_hearts', 'pensieve_people', 'pensieve_sync']);
     for (const t of ['pensieve_cache', 'pensieve_sync']) {
       expect(NOT_IN_THE_EXPORT[t]!.length, t).toBeGreaterThan(30);
       expect(t in countOf(h.db), t).toBe(false);
     }
     expect('pensieve_people' in NOT_IN_THE_EXPORT).toBe(false);
     expect('pensieve_people' in countOf(h.db)).toBe(true);
+    expect('pensieve_hearts' in NOT_IN_THE_EXPORT).toBe(false);
+    expect('pensieve_hearts' in countOf(h.db)).toBe(true);
   });
 
   test('C28: a parent sets and clears a mapping, audited; everyone else is refused', async () => {

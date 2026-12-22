@@ -27,6 +27,7 @@ import type { TextNormalization } from '../../lib/text.ts';
 import type { BurrowModule, Ctx, ExportFile, PanelApiCtx, RestorePeople } from '../../module.ts';
 import * as faces from './faces.ts';
 import * as front from './front.ts';
+import * as hearts from './hearts.ts';
 import * as motion from './motion.ts';
 import { assetImageResponse, faceResponse, videoResponse } from './bytes.ts';
 import { uuid } from './items.ts';
@@ -97,6 +98,7 @@ function exportPensieve(db: DB, text?: TextNormalization): ExportFile[] {
     ...exportMapping(db),
     ...(faces.READY ? faces.exportFaces(db, text) : []),
     ...(front.READY ? front.exportFront(db, text) : []),
+    ...(hearts.READY ? hearts.exportHearts(db) : []),
   ];
 }
 
@@ -104,11 +106,13 @@ function exportPensieve(db: DB, text?: TextNormalization): ExportFile[] {
 function restorePensieve(db: DB, files: readonly ExportFile[], people: RestorePeople, text: TextNormalization): void {
   const faceFiles = laneFiles(files, faces, faces.FILES);
   const frontFiles = laneFiles(files, front, front.FILES);
-  const rest = unclaimedFiles(files, [faceFiles, frontFiles]);
+  const heartFiles = laneFiles(files, hearts, hearts.FILES);
+  const rest = unclaimedFiles(files, [faceFiles, frontFiles, heartFiles]);
   db.transaction(() => {
     restoreMapping(db, rest, people);
     if (faces.READY) faces.restoreFaces(db, faceFiles, people, text);
     if (front.READY) front.restoreFront(db, frontFiles, people, text);
+    if (hearts.READY) hearts.restoreHearts(db, heartFiles, people, text);
   })();
 }
 
@@ -121,6 +125,7 @@ export const pensieve: BurrowModule = {
     ...laneList(faces, faces.MIGRATIONS),
     ...laneList(front, front.MIGRATIONS),
     ...laneList(motion, motion.MIGRATIONS),
+    ...laneList(hearts, hearts.MIGRATIONS),
   ],
   routes: [
     { method: 'GET', path: '/today', scope: 'pensieve:read', handler: ctx => {
@@ -202,6 +207,7 @@ export const pensieve: BurrowModule = {
     } },
     ...laneList(faces, faces.ROUTES),
     ...laneList(front, front.ROUTES),
+    ...laneList(hearts, hearts.ROUTES),
   ],
   widget: ctx => widgetView(ctx.db, ctx.today.getTime(), ctx.userId),
   panel: ctx => withLaneFields(panelView(ctx.db, ctx.today.getTime()), [

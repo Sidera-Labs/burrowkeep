@@ -7,6 +7,7 @@ import {
   type PensieveStatus,
   type PensieveToday,
   type PensieveYear,
+  type HeartSummary,
 } from '../api.ts';
 import { DeskMasthead } from '../desk-head.tsx';
 import { Icon } from '../icons.tsx';
@@ -715,6 +716,71 @@ export function PensieveFoot({ today, now }: { today: PensieveToday | null; now:
   );
 }
 
+/**
+ * HEARTS (merge plan phase 5): one photo, one person, one small act.
+ *
+ * A heart is nobody's information alone — the number is the family's, the
+ * pressed state is yours — so the button carries both in its own name
+ * ("Love this photo", `aria-pressed`) and never relies on colour alone: the
+ * word changes too. If the answer cannot be read the button says so and stays
+ * usable; if the write fails the count goes back to what the house last said.
+ */
+function HeartButton({ asset }: { asset: string }) {
+  const [summary, setSummary] = useState<HeartSummary | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    setSummary(null);
+    setFailed(false);
+    api.pensieveHearts([asset])
+      .then((answer) => {
+        if (live) setSummary(answer.hearts[asset] ?? { count: 0, mine: false });
+      })
+      .catch(() => {
+        if (live) setFailed(true);
+      });
+    return () => {
+      live = false;
+    };
+  }, [asset]);
+
+  async function toggle() {
+    if (!summary || busy) return;
+    const before = summary;
+    // Answer the tap at once; the house has the last word below.
+    setSummary({ count: before.count + (before.mine ? -1 : 1), mine: !before.mine });
+    setBusy(true);
+    try {
+      setSummary(before.mine ? await api.pensieveUnheart(asset) : await api.pensieveHeart(asset));
+      setFailed(false);
+    } catch {
+      setSummary(before);
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (failed && !summary) {
+    return <span className="pv-heart-p">Hearts are not answering just now.</span>;
+  }
+  const count = summary?.count ?? 0;
+  return (
+    <button
+      type="button"
+      className="pv-heart"
+      aria-pressed={summary?.mine ?? false}
+      disabled={!summary || busy}
+      onClick={() => void toggle()}
+    >
+      <span className="pv-heart-mark" aria-hidden="true">{summary?.mine ? '♥' : '♡'}</span>
+      <span>{summary?.mine ? 'Loved' : 'Love this photo'}</span>
+      <span className="pv-heart-n">{count === 0 ? '' : summary?.mine && count === 1 ? 'only you' : count}</span>
+    </button>
+  );
+}
+
 function PhotoCells({ items, onOpen, nowYear, yearChips = true }: { items: PensieveItem[]; onOpen: (index: number) => void; nowYear: number; yearChips?: boolean }) {
   return (
     <div className="pv-cells">
@@ -968,6 +1034,7 @@ export function PensieveViewer({
       </div>
       <div className="pv-viewer-cap">
         <div className="pv-viewer-k">{item.year} · {agoWords(item.year, nowYear)}{item.kind === 'video' ? ` · ${videoWords(item.durationSec)}` : ''}</div>
+        {item.kind === 'image' ? <HeartButton asset={item.id} /> : null}
         {who ? <div className="pv-viewer-t">{who}</div> : null}
         <div className="pv-viewer-s">{[place, date].filter(Boolean).join(' · ')}</div>
         {item.people.length > 0 ? (

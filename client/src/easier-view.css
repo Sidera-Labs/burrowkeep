@@ -1,0 +1,118 @@
+/* ============================================================
+   EASIER VIEW — the portal's elder mode, and the switch that turns it on.
+
+   One device-level choice (localStorage, see easier-view.ts) becomes one
+   attribute on <html data-easier-view="on">, and that attribute does two
+   things to the portal:
+
+     · raises the base type, so every word on screen is bigger;
+     · holds every touch surface to at least 64px, the same arm's-length
+       target the kitchen wall is held to (AGENTS.md §3).
+
+   Everything here is scoped under .app, which the kitchen wall (/panel) never
+   renders inside — the wall's 1920×1080 geometry is a contract and does not
+   move for this switch. easier-view.ts refuses the wall route as well.
+
+   Colours and faces come only from design/tokens.css. Nothing is transitioned:
+   a colour that changes through an attribute selector pins at the old value,
+   so the whole mode lands in one frame.
+   ============================================================ */
+
+/* ---------------- the base type ---------------- */
+
+html[data-easier-view="on"] {
+  /* 16px → 19px, the browser default raised by 19%.
+     In % and not in px on purpose: a person who has already told their browser
+     they want larger words (say a 20px default) gets 23.75px, never 19px. */
+  font-size: 118.75%;
+
+  /* The house's tap target, raised for this device. Anything that already
+     reads var(--tap-target) follows without a second rule. */
+  --tap-target: 64px;
+}
+
+html[data-easier-view="on"] .app {
+  /* Most of the portal's type is cut in px rather than rem, so the raised root
+     above would move only what inherits it. The stage carries the same 19/16
+     factor as zoom, which takes every px size with it — type, keylines, glyphs,
+     padding — and lets the column reflow at the smaller layout width instead of
+     cropping or scrolling sideways.
+
+     The stage's own font-size is pinned back to the un-raised base so text that
+     inherits the default is raised once by the zoom, not twice by the root and
+     then again here. */
+  font-size: 16px;
+  zoom: 1.19;
+}
+
+/* ---------------- 64px touch targets ---------------- */
+
+/* min-width/min-height don't apply to non-replaced inline boxes, so a link
+   inside a sentence keeps its line box; every real control — nav doors, card
+   buttons, fields, the switch below — grows to the wall's target. Checkboxes
+   and radios keep their own shape and are enlarged by the zoom alone. */
+html[data-easier-view="on"] .app :is(button, a, summary, select, textarea, [role="button"]),
+html[data-easier-view="on"] .app input:not([type="checkbox"]):not([type="radio"]) {
+  min-width: 64px;
+  min-height: 64px;
+}
+
+/* ---------------- the switch, on the Profile card ---------------- */
+
+/* The card paints its own background, so this is the --ink* scale throughout. */
+.fc-easier-note {
+  margin: 0 0 var(--sp-3);
+  color: var(--ink-2);
+  font-size: var(--type-meta);
+  line-height: 1.5;
+}
+
+.fc-easier-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  width: 100%;
+  min-height: var(--tap-target);
+  padding: var(--sp-2) var(--sp-3);
+  cursor: pointer;
+  background-color: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  font-family: var(--display);
+  font-size: 15px;
+  letter-spacing: .04em;
+  text-align: left;
+}
+
+.fc-easier-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* On is carried by the box's fill and keyline as well as the word, so the state
+   never rests on colour alone. */
+.fc-easier-toggle[aria-pressed="true"] {
+  background-color: var(--surface-3);
+  border-color: var(--accent);
+}
+
+.fc-easier-toggle-state {
+  flex: none;
+  color: var(--ink-2);
+  font-size: var(--type-caption);
+  letter-spacing: .14em;
+  text-transform: uppercase;
+}
+
+.fc-easier-toggle[aria-pressed="true"] .fc-easier-toggle-state {
+  color: var(--accent-ink);
+}
+
+.fc-easier-said {
+  margin: var(--sp-2) 0 0;
+  color: var(--ink-2);
+  font-size: var(--type-meta);
+  line-height: 1.45;
+}

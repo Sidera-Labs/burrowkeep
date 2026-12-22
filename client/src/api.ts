@@ -1765,6 +1765,8 @@ export type Story = {
   listened: boolean;
 };
 export type StoriesShelf = { stories: Story[] };
+/** What one photo's hearts answer with: everyone's count, and whether one is yours. */
+export type HeartSummary = { count: number; mine: boolean };
 /** One story as the wall reads it: no per-person state, no ids to fetch. */
 export type WallStory = {
   id: string;
@@ -2999,6 +3001,18 @@ export const api = {
   pensieveSearch: (query: string, signal?: AbortSignal) =>
     call<PensieveSearch>(`/api/m/pensieve/search?q=${encodeURIComponent(query)}`, { signal }),
   pensievePeople: (signal?: AbortSignal) => call<PensievePeople>('/api/m/pensieve/people', { signal }),
+  /** Hearts on a screen's photos, asked once for the whole screen (merge plan phase 5). */
+  pensieveHearts: (assets: string[], signal?: AbortSignal) =>
+    call<{ hearts: Record<string, HeartSummary> }>(
+      `/api/m/pensieve/hearts?assets=${encodeURIComponent(assets.join(','))}`,
+      { signal },
+    ),
+  /** Love a photo. Hearting twice is the same as once, so this is safe to repeat. */
+  pensieveHeart: (asset: string) =>
+    call<HeartSummary>(`/api/m/pensieve/hearts/${encodeURIComponent(asset)}`, { method: 'PUT' }),
+  /** Take a heart back. Un-hearting one that was never there is the same as never having hearted it. */
+  pensieveUnheart: (asset: string) =>
+    call<HeartSummary>(`/api/m/pensieve/hearts/${encodeURIComponent(asset)}`, { method: 'DELETE' }),
   pensieveYears: (signal?: AbortSignal) => call<PensieveLibrary>('/api/m/pensieve/years', { signal }),
   pensieveYear: (year: number, page: number, signal?: AbortSignal) =>
     call<PensieveYearPage>(`/api/m/pensieve/year/${encodeURIComponent(String(year))}?page=${encodeURIComponent(String(page))}`, { signal }),

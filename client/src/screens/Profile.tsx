@@ -12,6 +12,14 @@ import {
 } from '../api.ts';
 import { Masthead } from '../ui.tsx';
 import { back } from '../navigation.ts';
+import {
+  applyEasierView,
+  readEasierView,
+  switchedEasierView,
+  writeEasierView,
+  type EasierView,
+} from '../easier-view.ts';
+import '../easier-view.css';
 import { familyLine, formatBirthday } from './Family.tsx';
 import { LayeredLetter, letterLayers, positionedTextReadingOrder, postDay, voiceLength } from './Owlery.tsx';
 
@@ -172,6 +180,8 @@ export function Profile({
           {owl ? <p className="fc-owl-line">Their owl is {owl.name}</p> : null}
         </section>
 
+        <EasierViewToggle />
+
         <section className="card fc-profile-card" aria-labelledby="fc-memory">
           <h2 id="fc-memory">Memorisation</h2>
           <dl className="fc-facts">
@@ -221,6 +231,39 @@ export function Profile({
         ) : null}
       </div>
     </main>
+  );
+}
+
+export function EasierViewToggle() {
+  const [view, setView] = useState<EasierView>(() => readEasierView());
+  const on = view === 'on';
+
+  function switchView() {
+    const next = switchedEasierView(view);
+    writeEasierView(next);
+    if (typeof document !== 'undefined') applyEasierView(document.documentElement, next);
+    setView(next);
+  }
+
+  return (
+    <section className="card fc-profile-card" aria-labelledby="fc-easier">
+      <h2 id="fc-easier">On this device</h2>
+      <p className="fc-easier-note">
+        Bigger words and bigger buttons for this phone, tablet or computer. Each device keeps its own choice.
+      </p>
+      <button
+        className="fc-easier-toggle"
+        type="button"
+        aria-pressed={on}
+        onClick={switchView}
+      >
+        <span>Easier view</span>
+        <span className="fc-easier-toggle-state" aria-hidden="true">{on ? 'On' : 'Off'}</span>
+      </button>
+      <p className="fc-easier-said" role="status">
+        {on ? 'Easier view is on: bigger words and bigger buttons.' : 'Easier view is off.'}
+      </p>
+    </section>
   );
 }
 

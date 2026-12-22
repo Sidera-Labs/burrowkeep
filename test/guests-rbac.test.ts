@@ -27,6 +27,8 @@ const MEMBER_NAV = [
   { label: "Marauder's Map", glyph: '🗺', href: '/map', order: 60 },
   { label: 'Music', glyph: '♫', href: '/music', order: 61 },
   { label: 'Tasks', glyph: '✅', href: '/tasks', order: 72 },
+  // Phase 2's ninth module: it shares Tasks' order and follows it.
+  { label: 'Stories', glyph: '🕯', href: '/stories', order: 72 },
   { label: 'Groceries', glyph: '🧺', href: '/grocery', order: 74 },
   { label: 'Pensieve', glyph: '🌀', href: '/pensieve', order: 77 },
   { label: 'Family', glyph: '🃏', href: '/family', order: 90 },
@@ -53,6 +55,8 @@ const MEMBER_WIDGETS = {
   pensieve: { status: 'not_connected', asOf: null, total: 0, dayYears: [], years: [] },
   tasks: { day: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), current_part: expect.stringMatching(/^(morning|afternoon|evening)$/), user_id: userId('Nora'), read_aloud: false, items: expect.any(Array) },
   grocery: { needs: 0 },
+  // Phase 2's ninth module: an empty shelf has nothing to show.
+  stories: { stories: 0, latest: null },
   calendar: {
     date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
     events: [],
@@ -195,8 +199,20 @@ afterEach(() => {
   client = undefined;
 });
 
-afterAll(() => {
-  rmSync(tmp, { recursive: true, force: true });
+afterAll(async () => {
+  // Windows refuses to unlink a file a handle still holds; retry rather than
+  // fail a suite whose assertions passed.
+  for (let attempt = 0; attempt < 6; attempt++) {
+    try {
+      rmSync(tmp, { recursive: true, force: true });
+      return;
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code !== 'EBUSY' && code !== 'EPERM' && code !== 'ENOTEMPTY') throw error;
+      if (attempt === 5) return;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+  }
 });
 
 describe('guest RBAC and Keeper API', () => {

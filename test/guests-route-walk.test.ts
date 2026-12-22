@@ -87,6 +87,27 @@ test('ISC-377: registry GET route walk hides an active guest from family people 
         for (const route of musicWrites) expect(await call(guest.id, route.path, {}, route.method, 403)).toEqual({ error: 'forbidden', message: 'this needs the music:write scope' });
         for (const route of moduleRoutes().filter(route => route.group === 'music' && route.method === 'GET')) await call(guest.id, route.path, undefined, 'GET', 403);
       },
+      // Phase 2: a guest holding every grant still cannot write down a story,
+      // edit one, erase one, bring one back, or mark one listened to.
+      stories: async () => {
+        const writes = moduleRoutes().filter(route => route.group === 'stories' && !route.admin && route.method !== 'GET');
+        expect(writes.map((w) => `${w.method} ${w.path}`).sort()).toEqual([
+          'DELETE /items/:id', 'PATCH /items/:id', 'POST /items/:id/listened',
+          'POST /items/:id/restore', 'POST /items',
+        ].map((s) => s.replace('/items', '/api/m/stories/items')).sort());
+        const id = '00000000-0000-4000-8000-0000000000aa';
+        await call(guest.id, '/api/m/stories/items', { title: 'A taken story', body_text: 'x' }, 'POST', 403);
+        await call(guest.id, `/api/m/stories/items/${id}`, { title: 'x' }, 'PATCH', 403);
+        await call(guest.id, `/api/m/stories/items/${id}`, {}, 'DELETE', 403);
+        await call(guest.id, `/api/m/stories/items/${id}/restore`, {}, 'POST', 403);
+        await call(guest.id, `/api/m/stories/items/${id}/listened`, {}, 'POST', 403);
+      },
+      // Phase 5: a heart names a person in the family, so a guest cannot give one.
+      pensieve: async () => {
+        const id = '00000000-0000-4000-8000-0000000000aa';
+        await call(guest.id, `/api/m/pensieve/hearts/${id}`, {}, 'PUT', 403);
+        await call(guest.id, `/api/m/pensieve/hearts/${id}`, {}, 'DELETE', 403);
+      },
       scriptorium: async () => {
         const deck = await call(guest.id, '/api/m/scriptorium/decks', { name: '__route_walk_deck__' });
         const note = await call(guest.id, `/api/m/scriptorium/decks/${deck.slug}/notes`, { kind: 'basic', prompt: 'Fixture question', text: 'Fixture answer' });
@@ -222,7 +243,10 @@ test('ISC-377: registry GET route walk hides an active guest from family people 
       },
     };
     const writableModules = MODULES.filter((module) => module.routes.some((route) => !route.admin && !['GET', 'HEAD'].includes(route.method)));
-    expect(writableModules.length).toBe(7);
+    // Two modules joined the writable set after this count was captured: Stories
+    // (phase 2) writes what the family tells, and Pensieve (phase 5) writes
+    // hearts — PUT and DELETE on /hearts/:asset.
+    expect(writableModules.length).toBe(9);
     expect(Object.keys(fixtures).sort()).toEqual(writableModules.map((module) => module.id).sort());
     for (const module of writableModules) await fixtures[module.id]!();
     expect([...writes].sort(), 'every guest write route has a fixture action or an explicit refusal').toEqual(writeRoutes.map((route) => `${route.method} ${route.path}`).sort());
@@ -297,7 +321,9 @@ test('ISC-377: registry GET route walk hides an active guest from family people 
     await call(guest.id, '/api/m/tasks/today', undefined, 'GET', 403);
     app.db.query('INSERT INTO module_grants(user_id,module_id,created_at) VALUES(?,?,?)').run(guest.id, 'pensieve', at);
     const pensieveRoutes = moduleRoutes().filter((route) => route.group === 'pensieve');
-    expect(pensieveRoutes.filter((route) => route.method !== 'GET').map((route) => `${route.method} ${route.path}`)).toEqual(['PUT /api/m/pensieve/mapping/:personId', 'PUT /api/m/pensieve/faces/:id/photo', 'PUT /api/m/pensieve/faces/:id/names', 'PUT /api/m/pensieve/front']);
+    // Phase 5 added the two heart routes: a guest holding the grant still cannot
+    // give one, because a heart names a person in the family.
+    expect(pensieveRoutes.filter((route) => route.method !== 'GET').map((route) => `${route.method} ${route.path}`)).toEqual(['PUT /api/m/pensieve/mapping/:personId', 'PUT /api/m/pensieve/faces/:id/photo', 'PUT /api/m/pensieve/faces/:id/names', 'PUT /api/m/pensieve/front', 'PUT /api/m/pensieve/hearts/:asset', 'DELETE /api/m/pensieve/hearts/:asset']);
     for (const route of pensieveRoutes) {
       const path = route.path.replace(':id', 'fixture-missing').replace(':personId', 'fixture-missing');
       expect(await call(guest.id, path, route.method === 'GET' ? undefined : { userId: null }, route.method, 403))

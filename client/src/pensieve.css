@@ -517,3 +517,40 @@
 @media (prefers-reduced-motion: reduce) {
   .pv-panel .pv-one img { transition: none; }
 }
+
+/* HEARTS (merge plan phase 5): the family's count, your own state.
+   The word changes with the state as well as the mark (♥ / ♡) and the border,
+   so the meaning is never carried by colour alone. Nothing here animates: this
+   sheet admits only the page's fade, and a button that answers a tap needs no
+   motion at all. Target is 44px in the portal; the wall never shows one. */
+.pv-heart {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  min-width: 44px;
+  margin-top: 8px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.pv-heart[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent-ink, var(--ink));
+}
+
+.pv-heart:disabled { opacity: 0.7; cursor: default; }
+
+.pv-heart-mark { font-size: 1.1em; line-height: 1; }
+.pv-heart-n { color: var(--ink-2); }
+
+.pv-heart-p {
+  display: inline-block;
+  margin-top: 8px;
+  color: var(--ink-2);
+}

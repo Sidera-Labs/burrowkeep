@@ -4,7 +4,7 @@ import { agentPerson } from '../../actor.ts';
 import type { Actor } from '../../auth.ts';
 import { audit } from '../../audit.ts';
 import type { DB } from '../../db.ts';
-import { badRequest, notFound } from '../../lib/http.ts';
+import { badRequest, forbidden, notFound } from '../../lib/http.ts';
 import { now, rid } from '../../lib/ids.ts';
 import { encodeMarker } from '../../lib/marker.ts';
 import {
@@ -60,6 +60,22 @@ function personFor(ctx: Ctx): string {
   return ctx.actor.kind === 'user'
     ? ctx.actor.user.id
     : agentPerson(ctx.db, ctx.actor, null);
+}
+
+/**
+ * Who may write: a person in the family.
+ *
+ * A guest holding `stories` may hear what the family recorded — that is the
+ * point of the module, and `mayHearStory` says so. But a telling is the
+ * family's own: a guest's name never becomes the teller of a house story, so
+ * every write resolves through here and a guest is refused even with the
+ * grant (the whole-house rule the guests' route walk holds every module to).
+ */
+function familyPerson(ctx: Ctx): string {
+  const person = personFor(ctx);
+  const row = ctx.db.query<{ role: string }, [string]>('SELECT role FROM users WHERE id = ?').get(person);
+  if (!row || row.role === 'guest') throw forbidden('stories are the family to tell.');
+  return person;
 }
 
 function isParent(ctx: Ctx, teller: string): boolean {
@@ -450,7 +466,7 @@ export const stories: BurrowModule = {
       path: '/items',
       scope: 'stories:write',
       handler: async (ctx) => {
-        const teller = personFor(ctx);
+        const teller = familyPerson(ctx);
         const body = objectValue(await ctx.body<unknown>(), 'a story is required');
         const row: StoryRow = {
           id: rid('sto'),
@@ -487,6 +503,8 @@ export const stories: BurrowModule = {
       scope: 'stories:write',
       handler: async (ctx) => {
         const id = ctx.params.id!;
+        // Before the lookup: whether a story exists is not a guest's to learn.
+        familyPerson(ctx);
         const existing = ctx.db
           .query<StoryRow, [string]>('SELECT * FROM stories_items WHERE id = ?')
           .get(id);
@@ -523,8 +541,8 @@ export const stories: BurrowModule = {
           next.title, next.body_text, next.era_label, next.era_year, next.asset_id,
           next.voice_media_id, next.seconds, next.edited_at, id,
         );
-        audit(ctx.db, ctx.actor, 'stories.item.edit', id, { user: personFor(ctx) });
-        return storyView(ctx.db, next, personFor(ctx));
+        audit(ctx.db, ctx.actor, 'stories.item.edit', id, { user: familyPerson(ctx) });
+        return storyView(ctx.db, next, familyPerson(ctx));
       },
     },
     {
@@ -533,6 +551,8 @@ export const stories: BurrowModule = {
       scope: 'stories:write',
       handler: (ctx) => {
         const id = ctx.params.id!;
+        // Before the lookup: whether a story exists is not a guest's to learn.
+        familyPerson(ctx);
         const existing = ctx.db
           .query<StoryRow, [string]>('SELECT * FROM stories_items WHERE id = ?')
           .get(id);
@@ -540,7 +560,7 @@ export const stories: BurrowModule = {
         if (!isParent(ctx, existing.teller)) throw notFound('no such story');
         const erasedAt = now();
         ctx.db.query('UPDATE stories_items SET deleted_at = ? WHERE id = ?').run(erasedAt, id);
-        audit(ctx.db, ctx.actor, 'stories.item.erase', id, { user: personFor(ctx) });
+        audit(ctx.db, ctx.actor, 'stories.item.erase', id, { user: familyPerson(ctx) });
         return { id, deleted_at: erasedAt };
       },
     },
@@ -550,14 +570,15 @@ export const stories: BurrowModule = {
       scope: 'stories:write',
       handler: (ctx) => {
         const id = ctx.params.id!;
+        familyPerson(ctx);
         const existing = ctx.db
           .query<StoryRow, [string]>('SELECT * FROM stories_items WHERE id = ?')
           .get(id);
         if (!existing) throw notFound('no such story');
         if (!isParent(ctx, existing.teller)) throw notFound('no such story');
         ctx.db.query('UPDATE stories_items SET deleted_at = NULL WHERE id = ?').run(id);
-        audit(ctx.db, ctx.actor, 'stories.item.restore', id, { user: personFor(ctx) });
-        return storyView(ctx.db, { ...existing, deleted_at: null }, personFor(ctx));
+        audit(ctx.db, ctx.actor, 'stories.item.restore', id, { user: familyPerson(ctx) });
+        return storyView(ctx.db, { ...existing, deleted_at: null }, familyPerson(ctx));
       },
     },
     {
@@ -566,7 +587,7 @@ export const stories: BurrowModule = {
       scope: 'stories:read',
       handler: (ctx) => {
         const id = ctx.params.id!;
-        const viewer = personFor(ctx);
+        const viewer = familyPerson(ctx);
         const existing = ctx.db
           .query<{ one: number }, [string]>('SELECT 1 AS one FROM stories_items WHERE id = ? AND deleted_at IS NULL')
           .get(id);
