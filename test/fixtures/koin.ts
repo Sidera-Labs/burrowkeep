@@ -8,12 +8,17 @@ import { balanceOf } from '../../server/modules/tasks/koin.ts';
 import { house } from './tasks.ts';
 
 export const DAY = '2026-10-24';
+/** The kitchen wall's address: the panel's writes are fenced, so the wall must come from here. */
+const HOUSE_IP = '192.0.2.150';
 
 export function koinHouse() {
   const { app, call } = house();
+  // The koin tests model a wall at 192.0.2.150, so they name their own networks
+  // (house() sets loopback); set after house() so the order is not a trap.
+  process.env.BURROW_WALL_NETS = '192.0.2.0/24';
   const db = app.db;
   const send = (path: string, method: string, headers: Record<string, string>, body?: unknown) =>
-    app.fetch(new Request(`http://burrow.local${path}`, { method, headers: { host: 'burrow.local', 'content-type': 'application/json', ...headers }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }));
+    app.fetch(new Request(`http://burrow.local${path}`, { method, headers: { host: 'burrow.local', 'content-type': 'application/json', ...headers }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }), HOUSE_IP);
   const bearer = (token: string, path: string, method = 'GET', body?: unknown) => send(path, method, { authorization: `Bearer ${token}` }, body);
   const token = (name: string, scopes: string[], person: string) => mintToken(db, name, scopes, userId(person)).token;
   const panel = (path: string, method = 'GET', body?: unknown, session?: string) => send(`/api/panel/m/tasks${path}`, method, session ? { 'x-burrow-wall-session': session } : {}, body);

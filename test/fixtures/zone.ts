@@ -35,6 +35,10 @@ export function zoneHouse(opts: { script?: string | null; reply?: Reply; houseTi
   saved ??= Object.fromEntries(ENV.map(key => [key, process.env[key]]));
   for (const key of ENV) delete process.env[key];
   if (opts.script !== null) process.env.BURROW_ZONE_MODE_SCRIPT = opts.script ?? 'script.zone_mode';
+  // The wall's panel writes are fenced; these tests knock from loopback (app.fetch's
+  // default), so name it here — another fixture in the same run may have left a
+  // different network in the environment.
+  process.env.BURROW_WALL_NETS = '127.0.0.1';
   setSystemTime(new Date(T0));
   let app = createApp(opts.path ?? ':memory:');
   seedUsers(app.db);

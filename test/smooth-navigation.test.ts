@@ -180,7 +180,7 @@ describe('stamps and scroll memory', () => {
 
   test('what navigation hands the region: direction, scroll target and motion per kind of move (§9.2, §9.3)', () => {
     // page-region is replaced in a child process so every afterCommit call is recorded as it was made.
-    const probe = Bun.spawnSync(['bun', '--eval', `
+    const probe = Bun.spawnSync([process.execPath, '--eval', `
       import { mock } from 'bun:test';
       const moves = [];
       mock.module('./client/src/page-region.tsx', () => ({ afterCommit: (move) => { moves.push(move); window.scrollTo(0, move.scrollTo); } }));
@@ -520,7 +520,9 @@ describe('upload hold', () => {
   });
 
   test('no client file but navigation.ts and App.tsx writes history', () => {
-    const files = [...new Bun.Glob('client/src/**/*.{ts,tsx}').scanSync({ cwd: ROOT })];
+    // Bun.Glob yields the platform separator; the expected names are '/'.
+    const files = [...new Bun.Glob('client/src/**/*.{ts,tsx}').scanSync({ cwd: ROOT })]
+      .map((file) => file.split('\\').join('/'));
     expect(files.length).toBeGreaterThan(50);    // the sweep found the client
     const writers = files.filter((file) => /history\.(pushState|replaceState)\s*\(/.test(readFileSync(join(ROOT, file), 'utf8')));
     expect(writers.sort()).toEqual(['client/src/App.tsx', 'client/src/navigation.ts']);
@@ -1022,7 +1024,7 @@ describe('no-op where history.pushState is missing', () => {
   });
 
   test('importing the shell modules touches no window, document or history', () => {
-    const probe = Bun.spawnSync(['bun', '--eval', `
+    const probe = Bun.spawnSync([process.execPath, '--eval', `
       await import('./client/src/navigation.ts');
       await import('./client/src/page-region.tsx');
       console.log(typeof globalThis.window, typeof globalThis.document);

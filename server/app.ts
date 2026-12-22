@@ -533,18 +533,18 @@ async function api(db: DB, req: Request, url: URL, ip: string, secure: boolean):
 
   if (path === '/api/people' && req.method === 'GET') {
     requireScope(actor, 'core:read');
-    // The family roster in the viewer's words: through the one name seam, so a
-    // child's roster names Dad and Mom (Phase 48). The called word and the
-    // pronoun stay server-side; the roster's shape is unchanged.
-    //
-    // A security review found the strip list too short: a guest (or a guest's
-    // token) received every member's login handle, birthday, blurb and whether
-    // the account has a password. The roster a phone draws needs an id, a name
-    // and a glyph; the rest is the Keeper's.
-    return json(
-      namePeople(db, listUsers(db).filter((user) => user.role !== 'guest'), actorPerson(actor))
-        .map(({ id, name, glyph, role }) => ({ id, name, glyph, role })),
-    );
+    // A guest (or a guest's token) used to receive every member's login handle,
+    // birthday, blurb and whether the account has a password (a security review
+    // finding). The family keeps the roster it draws from; a guest sees only who
+    // is in the house, and an agent sees what its person sees.
+    const full = namePeople(db, listUsers(db).filter((user) => user.role !== 'guest'), actorPerson(actor))
+      .map(({ secret_hash: _drop, pronoun: _pronoun, called: _called, ...rest }) => rest);
+    const viewer = actorPerson(actor);
+    const guestViewer = viewer
+      ? getUser(db, viewer)?.role === 'guest'
+      : false;
+    if (!guestViewer) return json(full);
+    return json(full.map(({ id, name, glyph, role, slug }) => ({ id, name, glyph, role, slug })));
   }
 
   // ── media: pictures and sound for cards ──

@@ -363,7 +363,7 @@ describe("the pilots' own catches keep content only for a failure that is not 40
       }
       console.log(JSON.stringify(out));
     `;
-    const run = Bun.spawnSync(['bun', '--eval', script], { cwd: ROOT, timeout: 20000 });
+    const run = Bun.spawnSync([process.execPath, '--eval', script], { cwd: ROOT, timeout: 20000 });
     expect(run.exitCode, run.stderr.toString()).toBe(0);
     const out = JSON.parse(run.stdout.toString().trim().split('\n').pop()!) as Record<string, { seeded: boolean; after: string }>;
     console.log(JSON.stringify(out));
