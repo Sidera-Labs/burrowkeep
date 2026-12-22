@@ -2,6 +2,8 @@ import { afterEach, expect, test } from 'bun:test';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { posix } from './lib/posix.ts';
+import { removeScratch } from './lib/scratch.ts';
 import { openDb, type DB } from '../server/db.ts';
 import { collectExport, writeExport } from '../server/export.ts';
 import { allMigrations, MODULES } from '../server/modules/index.ts';
@@ -47,7 +49,9 @@ const roots: string[] = [];
 const dbs: DB[] = [];
 afterEach(() => {
   for (const db of dbs.splice(0)) db.close();
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  // Retrying removal: on Windows a just-closed handle makes rmSync throw EBUSY and the
+  // unnamed teardown fails after every real assertion passed.
+  for (const root of roots.splice(0)) removeScratch(root);
 });
 function scratch(): string {
   const root = mkdtempSync(join(tmpdir(), 'burrow-remembrall-export-'));
@@ -385,8 +389,12 @@ function deckListNumbers(db: DB): Map<string, { new: number; learn: number; revi
 function exportedPaths(dir: string, under = ''): string[] {
   const root = join(dir, under);
   if (!existsSync(root)) return [];
+  // The archive's own paths are written with '/', so the walk is normalised the same
+  // way: `join` answers with the platform separator and readdir would compare
+  // Windows backslashes against a portable layout.
+  const at = (name: string) => posix(join(under, name));
   return readdirSync(root, { withFileTypes: true }).flatMap((e) =>
-    e.isDirectory() ? exportedPaths(dir, join(under, e.name)) : [join(under, e.name)],
+    e.isDirectory() ? exportedPaths(dir, join(under, e.name)) : [at(e.name)],
   );
 }
 

@@ -35,7 +35,9 @@ export function requestTimeoutSeconds(method: string, pathname: string, listener
     // route that does not exist has no business holding a slot (a security review
     // found the list both short and wrong).
     || matchPath('/api/panel/m/pensieve/memories/:year', pathname)
+    || matchPath('/api/m/pensieve/person/:id', pathname)
     || matchPath('/api/m/pensieve/person/:id/face', pathname)
+    || matchPath('/api/m/pensieve/years', pathname)
     || matchPath('/api/m/pensieve/year/:year', pathname)
     || matchPath('/api/panel/m/pensieve/asset/:id/preview', pathname)
     || matchPath('/api/panel/m/pensieve/asset/:id/thumb', pathname)
