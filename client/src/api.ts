@@ -1754,6 +1754,10 @@ export type Story = {
   era_label: string | null;
   era_year: number | null;
   asset_id: string | null;
+  /** The recording, when she spoke it; `/api/media/<id>` plays it. */
+  voice_media_id: string | null;
+  /** How long she spoke, in whole seconds, 1..300. */
+  seconds: number | null;
   created_at: string;
   edited_at: string | null;
   deleted_at: string | null;
@@ -3418,8 +3422,20 @@ export const api = {
       body: JSON.stringify({ exempt }),
     }),
   storiesShelf: () => call<StoriesShelf>('/api/m/stories/shelf'),
-  addStory: (input: { title: string; body_text: string; era?: string; asset_id?: string }) =>
-    call<Story>('/api/m/stories/items', { method: 'POST', body: JSON.stringify(input) }),
+  addStory: (input: {
+    title: string;
+    body_text: string;
+    era?: string;
+    asset_id?: string;
+    voice_media_id?: string;
+    seconds?: number;
+  }) => call<Story>('/api/m/stories/items', { method: 'POST', body: JSON.stringify(input) }),
+  /** Attach, replace or clear a recording on a story already told (both nulls clear). */
+  setStoryVoice: (id: string, voice: { voice_media_id: string; seconds: number } | null) =>
+    call<Story>(`/api/m/stories/items/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(voice ?? { voice_media_id: null, seconds: null }),
+    }),
   eraseStory: (id: string) =>
     call<{ id: string; deleted_at: string }>(
       `/api/m/stories/items/${encodeURIComponent(id)}`,

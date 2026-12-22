@@ -31,6 +31,7 @@ import { now } from './lib/ids.ts';
 import { getMedia, storeMedia } from './media.ts';
 import { markSeen, perchFor } from './perch.ts';
 import { mayHearVoice } from './modules/owlery/index.ts';
+import { mayHearStory } from './modules/stories/index.ts';
 import { maySeeCardMedia } from './modules/scriptorium/index.ts';
 import { readBranding } from './seed.ts';
 import { hasUntrustedProxyHeader, inNets } from './lib/nets.ts';
@@ -58,6 +59,7 @@ export const MEDIA_GATES: {
 }[] = [
   { module: 'owlery', may: mayHearVoice },
   { module: 'scriptorium', may: maySeeCardMedia },
+  { module: 'stories', may: mayHearStory },
 ];
 import { namePeople } from './lib/guests.ts';
 import { encodeStatic } from './lib/static-encoding.ts';

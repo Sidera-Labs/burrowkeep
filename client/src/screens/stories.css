@@ -203,3 +203,76 @@
   color: var(--accent);
   border-color: var(--accent);
 }
+/* ---- the voice note (phase 3) ---- */
+.stories-voice {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+  padding-top: var(--sp-2);
+  border-top: 1px solid var(--line-soft);
+}
+
+.stories-record,
+.stories-recording {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--tap-target);
+  font-family: var(--body);
+  font-size: 16px;
+  color: var(--ink);
+}
+
+.stories-record {
+  padding: var(--sp-2) var(--sp-4);
+  border: var(--border) solid var(--accent);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  cursor: pointer;
+}
+
+.stories-record-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* A stopped-theme rule: the blink is opacity only, never a colour transition. */
+.stories-record-dot.live {
+  animation: stories-pulse 1s ease-in-out infinite;
+}
+
+@keyframes stories-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: .35; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stories-record-dot.live { animation: none; }
+}
+
+.stories-voice-error {
+  font-size: var(--type-meta);
+  color: var(--accent);
+}
+
+.stories-play {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  margin-top: var(--sp-3);
+}
+
+.stories-play audio {
+  flex: 1;
+  min-width: 0;
+  height: var(--tap-target);
+}
+
+.stories-play-length {
+  font-size: var(--type-meta);
+  letter-spacing: var(--track);
+  color: var(--ink-2);
+}

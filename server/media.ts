@@ -242,6 +242,21 @@ export function referencedMedia(db: DB, mods?: readonly { id: string }[]): strin
       .all();
     for (const letter of letters) ids.add(letter.voice_media_id);
   }
+  // A story's recording (merge plan §3.4). Listed here or the export leaves the
+  // bytes behind and the nightly sweep deletes a grandmother's voice.
+  if ((!active || active.has('stories')) && tables.has('stories_items')) {
+    const columns = new Set(
+      db.query<{ name: string }, []>('PRAGMA table_info(stories_items)').all().map(({ name }) => name),
+    );
+    if (columns.has('voice_media_id')) {
+      const voices = db
+        .query<{ voice_media_id: string }, []>(
+          'SELECT voice_media_id FROM stories_items WHERE voice_media_id IS NOT NULL',
+        )
+        .all();
+      for (const row of voices) ids.add(row.voice_media_id);
+    }
+  }
   return [...ids];
 }
 

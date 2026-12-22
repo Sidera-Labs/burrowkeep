@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, type Person, type Story } from '../api.ts';
+import { useVoiceNote } from '../use-voice-note.ts';
 import { Masthead } from '../ui.tsx';
 import './stories.css';
 
@@ -24,6 +25,11 @@ function message(error: unknown): string {
   return error instanceof Error ? error.message : 'The shelf did not answer.';
 }
 
+/** 161 → "2:41". A shelf reads lengths, not floats. */
+function clock(total: number): string {
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+}
+
 export function Stories({ me }: { me: Person }) {
   const [stories, setStories] = useState<Story[] | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -31,6 +37,7 @@ export function Stories({ me }: { me: Person }) {
   const [body, setBody] = useState('');
   const [era, setEra] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const voice = useVoiceNote();
 
   const load = () =>
     api.storiesShelf()
@@ -51,10 +58,18 @@ export function Stories({ me }: { me: Person }) {
     setSaving(true);
     setNotice(null);
     try {
-      await api.addStory({ title: title.trim(), body_text: body.trim(), ...(era ? { era } : {}) });
+      await api.addStory({
+        title: title.trim(),
+        body_text: body.trim(),
+        ...(era ? { era } : {}),
+        ...(voice.media && voice.duration
+          ? { voice_media_id: voice.media.id, seconds: voice.duration }
+          : {}),
+      });
       setTitle('');
       setBody('');
       setEra(null);
+      voice.discard();
       await load();
     } catch (error) {
       setNotice(message(error));
@@ -122,9 +137,38 @@ export function Stories({ me }: { me: Person }) {
             placeholder="The farmhouse had no indoor plumbing until I was nine…"
           />
         </label>
+        <div className="stories-voice">
+          {voice.state === 'idle' ? (
+            <button type="button" className="stories-record" onClick={() => void voice.start()}>
+              <span className="stories-record-dot" aria-hidden="true" /> Record a voice note
+            </button>
+          ) : voice.state === 'recording' ? (
+            <>
+              <span className="stories-recording" role="status">
+                <span className="stories-record-dot live" aria-hidden="true" />
+                Recording {clock(voice.seconds)} · up to 5:00
+              </span>
+              <button type="button" className="stories-keep" onClick={() => void voice.stop()}>
+                Stop
+              </button>
+            </>
+          ) : voice.state === 'saving' ? (
+            <span className="stories-recording" role="status">Saving the recording…</span>
+          ) : (
+            <>
+              <span className="stories-recording" role="status">
+                Voice note kept · {voice.duration === null ? '' : clock(voice.duration)}
+              </span>
+              <button type="button" className="stories-heard-btn" onClick={voice.discard}>
+                Record again
+              </button>
+            </>
+          )}
+          {voice.error ? <span className="stories-voice-error" role="alert">{voice.error}</span> : null}
+        </div>
         <div className="stories-actions">
           <p className="stories-note">Nothing leaves this house.</p>
-          <button className="stories-keep" type="submit" disabled={saving}>
+          <button className="stories-keep" type="submit" disabled={saving || voice.state === 'recording'}>
             {saving ? 'Keeping…' : 'Keep it'}
           </button>
         </div>
@@ -148,6 +192,13 @@ export function Stories({ me }: { me: Person }) {
                 </div>
                 <h3>{story.title}</h3>
                 <p className="stories-body">{story.body_text}</p>
+                {story.voice_media_id && story.seconds ? (
+                  <div className="stories-play">
+                    {/* The recording is a media row: one URL, no second store. */}
+                    <audio controls preload="none" src={`/api/media/${encodeURIComponent(story.voice_media_id)}`} />
+                    <span className="stories-play-length">{clock(story.seconds)}</span>
+                  </div>
+                ) : null}
                 <div className="stories-card-actions">
                   {story.listened ? (
                     <span className="stories-heard">Heard</span>

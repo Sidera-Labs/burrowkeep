@@ -6,6 +6,7 @@ import { TextNormalization } from '../server/lib/text.ts';
 import { allMigrations, MODULES, navigation } from '../server/modules/index.ts';
 import { stories } from '../server/modules/stories/index.ts';
 import { peopleInDb } from '../server/lib/restore.ts';
+import { referencedMedia } from '../server/media.ts';
 import { seedUsers, userId } from '../server/seed.ts';
 
 function actor(id: string, role: 'admin' | 'member' = 'member', scopes = ['stories:read', 'stories:write']): Actor {
@@ -42,6 +43,14 @@ function call(
     params: opts.params ?? {},
     body: async <T>() => (opts.body ?? {}) as T,
   });
+}
+
+function insertMedia(db: ReturnType<typeof openDb>, id: string, kind: 'audio' | 'image' = 'audio', bytes = 1_024): void {
+  db.query(
+    `INSERT INTO media (id, kind, mime, ext, bytes, original, uploaded_by, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, NULL, ?)`,
+  ).run(id, kind, kind === 'audio' ? 'audio/webm' : 'image/png',
+    kind === 'audio' ? 'webm' : 'png', bytes, `${id}.${kind}`, '2026-09-01T10:00:00.000Z');
 }
 
 describe('stories module surface', () => {
@@ -230,5 +239,125 @@ describe('the export', () => {
     const bad = [{ path: 'stories/shelf.md', content: '## x\n\n<!-- stories-item:not-base64! -->\n' }];
     expect(() => stories.restore!(db, bad, peopleInDb(db), new TextNormalization())).toThrow(/stories item marker 0 is malformed/);
     expect(db.query('SELECT COUNT(*) AS n FROM stories_items').get()).toEqual({ n: 0 });
+  });
+});
+describe('a story that is heard', () => {
+  test('the recording and its length are kept together', async () => {
+    const db = openDb(':memory:', allMigrations());
+    seedUsers(db);
+    const ruth = actor(userId('Alex'));
+    insertMedia(db, 'med_voice_a', 'audio', 2_400_000);
+
+    const created = (await call('POST', '/items', {
+      db, viewer: ruth,
+      body: { title: 'The farmhouse', body_text: 'No plumbing.', era: 'early 1960s', voice_media_id: 'med_voice_a', seconds: 161 },
+    })) as { voice_media_id: string; seconds: number };
+    expect(created.voice_media_id).toBe('med_voice_a');
+    expect(created.seconds).toBe(161);
+  });
+
+  test('half a voice note, a silent file, an oversized one and five minutes plus one are all refused', async () => {
+    const db = openDb(':memory:', allMigrations());
+    seedUsers(db);
+    const ruth = actor(userId('Alex'));
+    insertMedia(db, 'med_voice_b', 'audio', 1_024);
+    insertMedia(db, 'med_pic_b', 'image', 1_024);
+    insertMedia(db, 'med_huge', 'audio', 6 * 1024 * 1024);
+
+    const base = { title: 'x', body_text: 'y' };
+    await expect(call('POST', '/items', { db, viewer: ruth, body: { ...base, voice_media_id: 'med_voice_b' } }))
+      .rejects.toThrow(/both its sound and its length/);
+    await expect(call('POST', '/items', { db, viewer: ruth, body: { ...base, seconds: 30 } }))
+      .rejects.toThrow(/both its sound and its length/);
+    await expect(call('POST', '/items', { db, viewer: ruth, body: { ...base, voice_media_id: 'med_pic_b', seconds: 30 } }))
+      .rejects.toThrow(/must be a recording/);
+    await expect(call('POST', '/items', { db, viewer: ruth, body: { ...base, voice_media_id: 'med_huge', seconds: 30 } }))
+      .rejects.toThrow(/too large/);
+    await expect(call('POST', '/items', { db, viewer: ruth, body: { ...base, voice_media_id: 'med_voice_b', seconds: 301 } }))
+      .rejects.toThrow(/between 1 and 300 seconds/);
+  });
+
+  test('an edit may replace the voice, keep it, or take it away', async () => {
+    const db = openDb(':memory:', allMigrations());
+    seedUsers(db);
+    const ruth = actor(userId('Alex'));
+    insertMedia(db, 'med_voice_c', 'audio');
+    insertMedia(db, 'med_voice_d', 'audio');
+    const created = (await call('POST', '/items', {
+      db, viewer: ruth,
+      body: { title: 't', body_text: 'b', voice_media_id: 'med_voice_c', seconds: 42 },
+    })) as { id: string; voice_media_id: string | null };
+
+    const kept = (await call('PATCH', '/items/:id', {
+      db, viewer: ruth, params: { id: created.id }, body: { title: 'renamed' },
+    })) as { voice_media_id: string | null; seconds: number | null };
+    expect(kept.voice_media_id).toBe('med_voice_c');
+    expect(kept.seconds).toBe(42);
+
+    const replaced = (await call('PATCH', '/items/:id', {
+      db, viewer: ruth, params: { id: created.id },
+      body: { voice_media_id: 'med_voice_d', seconds: 60 },
+    })) as { voice_media_id: string | null; seconds: number | null };
+    expect(replaced.voice_media_id).toBe('med_voice_d');
+    expect(replaced.seconds).toBe(60);
+
+    const cleared = (await call('PATCH', '/items/:id', {
+      db, viewer: ruth, params: { id: created.id }, body: { voice_media_id: null, seconds: null },
+    })) as { voice_media_id: string | null; seconds: number | null };
+    expect(cleared.voice_media_id).toBeNull();
+    expect(cleared.seconds).toBeNull();
+  });
+
+  test('the export names the sound and its length, and the round trip keeps them', async () => {
+    const db = openDb(':memory:', allMigrations());
+    seedUsers(db);
+    const ruth = actor(userId('Alex'));
+    insertMedia(db, 'med_voice_e', 'audio');
+    await call('POST', '/items', {
+      db, viewer: ruth,
+      body: { title: 'Heard story', body_text: 'words', voice_media_id: 'med_voice_e', seconds: 95 },
+    });
+
+    const files = stories.exportContent(db);
+    const shelf = files.find(({ path }) => path === 'stories/shelf.md')!;
+    expect(shelf.content).toContain('Voice: 1:35 (media med_voice_e)');
+
+    const fresh = openDb(':memory:', allMigrations());
+    seedUsers(fresh);
+    insertMedia(fresh, 'med_voice_e', 'audio');
+    stories.restore!(fresh, files, peopleInDb(fresh), new TextNormalization());
+    expect(stories.exportContent(fresh)).toEqual(files);
+  });
+
+  test('a phase-2 export with no voice columns still restores', () => {
+    const db = openDb(':memory:', allMigrations());
+    seedUsers(db);
+    const row = {
+      id: 'sto_old', teller: userId('Alex'), title: 'Old', body_text: 'words',
+      era_label: null, era_year: null, asset_id: null,
+      created_at: '2026-09-01T10:00:00.000Z', edited_at: null, deleted_at: null,
+    };
+    const marker = Buffer.from(JSON.stringify(row), 'utf8').toString('base64url');
+    const files = [{ path: 'stories/shelf.md', content: `## Old\n\n<!-- stories-item:${marker} -->\n` }];
+    stories.restore!(db, files, peopleInDb(db), new TextNormalization());
+    const restored = db.query('SELECT * FROM stories_items WHERE id = ?').get('sto_old') as {
+      voice_media_id: string | null; seconds: number | null;
+    };
+    expect(restored.voice_media_id).toBeNull();
+    expect(restored.seconds).toBeNull();
+  });
+
+  test('the recording is referenced, so the sweep never orphans it', async () => {
+    const db = openDb(':memory:', allMigrations());
+    seedUsers(db);
+    const ruth = actor(userId('Alex'));
+    insertMedia(db, 'med_voice_f', 'audio');
+    insertMedia(db, 'med_unused', 'audio');
+    await call('POST', '/items', {
+      db, viewer: ruth, body: { title: 't', body_text: 'b', voice_media_id: 'med_voice_f', seconds: 12 },
+    });
+    const referenced = referencedMedia(db);
+    expect(referenced).toContain('med_voice_f');
+    expect(referenced).not.toContain('med_unused');
   });
 });

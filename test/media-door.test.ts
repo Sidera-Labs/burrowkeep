@@ -341,6 +341,9 @@ describe('The core media door keeps its own promise (ISC-533)', () => {
       'owlery_letters.voice_media_id': 'owlery',
       'notes.media': 'scriptorium',
       'scriptorium_note_media.media_id': 'scriptorium',
+      // A story's recording (merge plan phase 3): household content, and the
+      // module answers for it at the door like every other sound in the house.
+      'stories_items.voice_media_id': 'stories',
     };
     expect(found.slice().sort()).toEqual(Object.keys(ANSWERED_BY).sort());
 
@@ -364,6 +367,7 @@ describe('The core media door keeps its own promise (ISC-533)', () => {
       'owlery_letters.voice_media_id': rid('owlery-media'),
       'notes.media': rid('scriptorium-media'),
       'scriptorium_note_media.media_id': rid('study-media'),
+      'stories_items.voice_media_id': rid('stories-media'),
     };
     const draftIllustrationId = rid('draft-media');
     const plantedIds = [...Object.values(referenceIds), draftIllustrationId];
@@ -420,6 +424,14 @@ describe('The core media door keeps its own promise (ISC-533)', () => {
       );
 
     plantStudyNoteMedia(app.db, referenceIds['scriptorium_note_media.media_id']!, 'door-corpus');
+
+    app.db
+      .query(
+        `INSERT INTO stories_items
+           (id, teller, title, body_text, voice_media_id, seconds, created_at)
+         VALUES ('door-corpus-story', ?, 'Door corpus story', 'Words.', ?, 8, ?)`,
+      )
+      .run(userId('Alex'), referenceIds['stories_items.voice_media_id']!, at);
 
     const everyReference = new Set(referencedMedia(app.db));
     for (const [column, module] of Object.entries(ANSWERED_BY)) {

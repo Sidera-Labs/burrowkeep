@@ -124,7 +124,8 @@ the Daily Burrow's "Told this week", and the composer with its era chips.
 | 0 ✅ | Integration report, licence record, theme groundwork | — |
 | 1 ✅ | `shared/era.ts` + `test/era.test.ts` | `bun test test/era.test.ts` |
 | 2 ✅ | `stories` module, text-first: schema, routes, portal shelf + composer, home widget, export/restore, nav, keeper scope | `bunx tsc --noEmit`, `bun test test/stories.test.ts`, `bun run build` |
-| 3 | Voice notes: extract the Owlery recorder into one hook, `referencedMedia()` entry, media sweep | media sweep test + export includes audio |
+| 3 ✅ | Voice notes: `stories/002_voice.sql`, a voice validator (1–300 s, audio, ≤5 MB), `referencedMedia()` entry, a **media-door gate** (`mayHearStory`), one shared `useVoiceNote` hook, playback on the shelf | `bun test test/stories.test.ts test/media-door.test.ts`, round trip with audio, `bun run build` |
+| — | **Phase 3, open follow-up:** `client/src/use-voice-note.ts` is now the house's recorder, but the Owlery still records with its own inline copy (its 300 lines are tangled with letter drafts and its 60 s cap). Migrating it is the next small job; until then there are two implementations, not three.
 | — | **Landed in phase 2:** `server/modules/stories/{schema.sql,index.ts}`, `client/src/screens/{Stories.tsx,stories.css}`, `api.ts` types and calls, the `/stories` route in `App.tsx`, the door in `nav.ts` (Together), `stories:keeper` in `auth.ts` and its label in `admin.ts`, `test/stories.test.ts` (11 cases). Text and eras only; no voice, no wall surface yet. |
 | 4 | Wall: photo-card story strip + Daily Burrow headline, behind `READY` lanes | approved mockup, `test/wall-beats-places.test.ts`, 64 px / 20 px budget |
 | 5 | Hearts, Easier view, on-this-day for stories | axe sweep, restore drill |

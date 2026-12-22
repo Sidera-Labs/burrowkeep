@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { agentPerson } from '../../actor.ts';
+import type { Actor } from '../../auth.ts';
 import { audit } from '../../audit.ts';
 import type { DB } from '../../db.ts';
 import { badRequest, notFound } from '../../lib/http.ts';
@@ -28,6 +29,10 @@ import { parseEra } from '../../../shared/era.ts';
 
 const TITLE_MAX = 120;
 const BODY_MAX = 4000;
+/** Five minutes: an oral-history answer, not a podcast (MERGE-PLAN §3.4). */
+const VOICE_MAX_SECONDS = 300;
+/** The Owlery's ceiling for the same kind of thing; one house rule for one house sound. */
+const MAX_VOICE_BYTES = 5 * 1024 * 1024;
 const SHELF_FILE = 'stories/shelf.md';
 const LISTENED_FILE = 'stories/listened.json';
 
@@ -39,6 +44,10 @@ export type StoryRow = {
   era_label: string | null;
   era_year: number | null;
   asset_id: string | null;
+  /** The recording, a `media` row; NULL for a story that was only written down. */
+  voice_media_id: string | null;
+  /** How long the teller spoke, 1..VOICE_MAX_SECONDS. */
+  seconds: number | null;
   created_at: string;
   edited_at: string | null;
   deleted_at: string | null;
@@ -96,6 +105,33 @@ function era(value: unknown): { label: string | null; year: number | null } {
   return { label: parsed.label, year: parsed.year };
 }
 
+/**
+ * The voice note: a recording AND its length, or neither. The Owlery's rule,
+ * kept identical here so a story's sound is held to the same bounds as a
+ * letter's — both are a `media` row of kind `audio` under 5 MB.
+ */
+function voice(db: DB, input: { voice_media_id?: unknown; seconds?: unknown }):
+  { voice_media_id: string | null; seconds: number | null } {
+  const hasId = input.voice_media_id !== undefined && input.voice_media_id !== null;
+  const hasSeconds = input.seconds !== undefined && input.seconds !== null;
+  if (!hasId && !hasSeconds) return { voice_media_id: null, seconds: null };
+  if (hasId !== hasSeconds) throw badRequest('a voice note needs both its sound and its length');
+  if (typeof input.voice_media_id !== 'string' || !input.voice_media_id) {
+    throw badRequest('the voice note is malformed');
+  }
+  const seconds = input.seconds;
+  if (typeof seconds !== 'number' || !Number.isFinite(seconds)
+    || !Number.isInteger(seconds) || seconds < 1 || seconds > VOICE_MAX_SECONDS) {
+    throw badRequest(`a voice note is between 1 and ${VOICE_MAX_SECONDS} seconds`);
+  }
+  const media = db
+    .query<{ kind: string; bytes: number }, [string]>('SELECT kind, bytes FROM media WHERE id = ?')
+    .get(input.voice_media_id);
+  if (!media || media.kind !== 'audio') throw badRequest('the voice note must be a recording');
+  if (media.bytes > MAX_VOICE_BYTES) throw badRequest('the voice note is too large');
+  return { voice_media_id: input.voice_media_id, seconds };
+}
+
 function assetId(value: unknown): string | null {
   if (value === undefined || value === null) return null;
   if (typeof value !== 'string') throw badRequest('a photo is named by its id');
@@ -124,7 +160,7 @@ function shelf(db: DB, viewer: string): StoryView[] {
   const rows = db
     .query<StoryRow, []>(
       `SELECT id, teller, title, body_text, era_label, era_year, asset_id,
-              created_at, edited_at, deleted_at
+              voice_media_id, seconds, created_at, edited_at, deleted_at
          FROM stories_items
         WHERE deleted_at IS NULL
         ORDER BY COALESCE(era_year, 9999), created_at DESC, id`,
@@ -188,11 +224,15 @@ function exportStories(db: DB): ExportFile[] {
     .map((row) => {
       const when = row.era_label ? `${row.era_label} (${row.era_year ?? '—'})` : '—';
       const deleted = row.deleted_at ?? '—';
+      const heard = row.seconds === null
+        ? '—'
+        : `${Math.floor(row.seconds / 60)}:${String(row.seconds % 60).padStart(2, '0')} (media ${row.voice_media_id})`;
       return (
         `## ${row.title}\n\n` +
         `- Told by: ${row.teller_name}\n` +
         `- About when: ${when}\n` +
         `- Photo: ${row.asset_id ?? '—'}\n` +
+        `- Voice: ${heard}\n` +
         `- Created: ${row.created_at}\n` +
         `- Edited: ${row.edited_at ?? '—'}\n` +
         `- Erased: ${deleted}\n\n` +
@@ -200,6 +240,7 @@ function exportStories(db: DB): ExportFile[] {
         `<!-- stories-item:${encodeMarker({
           id: row.id, teller: row.teller, title: row.title, body_text: row.body_text,
           era_label: row.era_label, era_year: row.era_year, asset_id: row.asset_id,
+          voice_media_id: row.voice_media_id, seconds: row.seconds,
           created_at: row.created_at, edited_at: row.edited_at, deleted_at: row.deleted_at,
         })} -->`
       );
@@ -241,33 +282,46 @@ function restoreStories(db: DB, files: readonly ExportFile[], people: RestorePeo
   );
   const listenedText = fileText(files, LISTENED_FILE);
   const listened = listenedText === undefined ? [] : jsonArray(listenedText, LISTENED_FILE);
+  // Two shapes: the phase-2 export had no voice columns, and an export written
+  // before this phase must still restore (the contract reads older versions).
   const keys = [
     'asset_id', 'body_text', 'created_at', 'deleted_at', 'edited_at',
     'era_label', 'era_year', 'id', 'teller', 'title',
   ];
+  const keysWithVoice = [...keys, 'seconds', 'voice_media_id'];
 
   db.transaction(() => {
     for (const [index, row] of markers.entries()) {
       const malformed = `stories item marker ${index} is malformed`;
-      if (!exactKeys(row, keys)
+      const rowKeys = Object.hasOwn(row, 'voice_media_id') ? keysWithVoice : keys;
+      const voiceId = rowKeys === keysWithVoice ? row.voice_media_id : null;
+      const seconds = rowKeys === keysWithVoice ? row.seconds : null;
+      if (!exactKeys(row, rowKeys)
         || !nonBlank(row.id) || !nonBlank(row.title) || !nonBlankTextOrNull(row.body_text)
         || !nonBlankTextOrNull(row.era_label)
         || !(row.era_year === null || (typeof row.era_year === 'number' && Number.isInteger(row.era_year)))
         || !nonBlankTextOrNull(row.asset_id)
         || !validIso(row.created_at)
         || !(row.edited_at === null || validIso(row.edited_at))
-        || !(row.deleted_at === null || validIso(row.deleted_at))) {
+        || !(row.deleted_at === null || validIso(row.deleted_at))
+        || !(voiceId === null || nonBlank(voiceId))
+        || !(seconds === null
+          || (typeof seconds === 'number' && Number.isInteger(seconds)
+            && seconds >= 1 && seconds <= VOICE_MAX_SECONDS))
+        || ((voiceId === null) !== (seconds === null))) {
         throw new Error(malformed);
       }
       if (!people.hasId(row.teller)) throw new Error(malformed);
       db.query(
         `INSERT INTO stories_items
-           (id, teller, title, body_text, era_label, era_year, asset_id, created_at, edited_at, deleted_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           (id, teller, title, body_text, era_label, era_year, asset_id,
+            voice_media_id, seconds, created_at, edited_at, deleted_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       ).run(
         row.id, row.teller, row.title, row.body_text,
         row.era_label as string | null, row.era_year as number | null,
         row.asset_id as string | null,
+        voiceId as string | null, seconds as number | null,
         row.created_at, row.edited_at as string | null, row.deleted_at as string | null,
       );
     }
@@ -287,6 +341,26 @@ function restoreStories(db: DB, files: readonly ExportFile[], people: RestorePeo
   }).immediate();
 }
 
+/**
+ * Who may hear a story's recording — the media door's verdict (ISC-533).
+ *
+ * A story is household content, deliberately not family-only: a grandparent
+ * guest with `stories` granted may hear what the family recorded, which is the
+ * point of the module. `null` means this module does not reference the id at
+ * all (it abstains, it does not vote to allow); an agent hears exactly what its
+ * scopes reach and an unbound token hears nothing.
+ */
+export function mayHearStory(db: DB, actor: Actor, mediaId: string): boolean | null {
+  const carried = db
+    .query<{ n: number }, [string]>(
+      'SELECT COUNT(*) AS n FROM stories_items WHERE voice_media_id = ?',
+    )
+    .get(mediaId)!.n;
+  if (carried === 0) return null;
+  if (actor.kind !== 'user' && actor.kind !== 'agent') return false;
+  return actor.scopes.includes('*') || actor.scopes.includes('stories:read');
+}
+
 export const stories: BurrowModule = {
   id: 'stories',
   title: 'Stories',
@@ -295,6 +369,10 @@ export const stories: BurrowModule = {
     {
       name: 'stories/001_schema.sql',
       sql: readFileSync(join(import.meta.dir, 'schema.sql'), 'utf8'),
+    },
+    {
+      name: 'stories/002_voice.sql',
+      sql: readFileSync(join(import.meta.dir, '002_voice.sql'), 'utf8'),
     },
   ],
   routes: [
@@ -321,17 +399,20 @@ export const stories: BurrowModule = {
             return { era_label: when.label, era_year: when.year };
           })(),
           asset_id: assetId(body.asset_id),
+          ...voice(ctx.db, { voice_media_id: body.voice_media_id, seconds: body.seconds }),
           created_at: now(),
           edited_at: null,
           deleted_at: null,
         };
         ctx.db.query(
           `INSERT INTO stories_items
-             (id, teller, title, body_text, era_label, era_year, asset_id, created_at, edited_at, deleted_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+             (id, teller, title, body_text, era_label, era_year, asset_id,
+              voice_media_id, seconds, created_at, edited_at, deleted_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         ).run(
           row.id, row.teller, row.title, row.body_text, row.era_label, row.era_year,
-          row.asset_id, row.created_at, row.edited_at, row.deleted_at,
+          row.asset_id, row.voice_media_id, row.seconds,
+          row.created_at, row.edited_at, row.deleted_at,
         );
         audit(ctx.db, ctx.actor, 'stories.item.add', row.id, { user: teller });
         return storyView(ctx.db, row, teller);
@@ -363,13 +444,22 @@ export const stories: BurrowModule = {
             return { era_label: when.label, era_year: when.year };
           })(),
           asset_id: body.asset_id === undefined ? existing.asset_id : assetId(body.asset_id),
+          // A voice sent with the edit replaces the old one; an explicit pair of
+          // nulls takes it away; leaving both out keeps whatever she recorded.
+          ...(body.voice_media_id === undefined && body.seconds === undefined
+            ? { voice_media_id: existing.voice_media_id, seconds: existing.seconds }
+            : voice(ctx.db, { voice_media_id: body.voice_media_id, seconds: body.seconds })),
           edited_at: now(),
         };
         ctx.db.query(
           `UPDATE stories_items
-              SET title = ?, body_text = ?, era_label = ?, era_year = ?, asset_id = ?, edited_at = ?
+              SET title = ?, body_text = ?, era_label = ?, era_year = ?, asset_id = ?,
+                  voice_media_id = ?, seconds = ?, edited_at = ?
             WHERE id = ?`,
-        ).run(next.title, next.body_text, next.era_label, next.era_year, next.asset_id, next.edited_at, id);
+        ).run(
+          next.title, next.body_text, next.era_label, next.era_year, next.asset_id,
+          next.voice_media_id, next.seconds, next.edited_at, id,
+        );
         audit(ctx.db, ctx.actor, 'stories.item.edit', id, { user: personFor(ctx) });
         return storyView(ctx.db, next, personFor(ctx));
       },
