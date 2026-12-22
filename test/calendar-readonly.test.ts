@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { posix } from './lib/posix.ts';
 import {
   GoogleError,
   READONLY_SCOPE,
@@ -28,8 +29,10 @@ type Source = { path: string; body: string };
  */
 function sources(): Source[] {
   const out: Source[] = [];
+  // Bun.Glob yields the platform separator; the reachability rules below are
+  // written with '/', so the corpus is normalised once here.
   for (const rel of new Bun.Glob('**/*.ts').scanSync({ cwd: MODULE_DIR })) {
-    out.push({ path: rel, body: readFileSync(join(MODULE_DIR, rel), 'utf8') });
+    out.push({ path: posix(rel), body: readFileSync(join(MODULE_DIR, rel), 'utf8') });
   }
   return out;
 }
@@ -392,7 +395,8 @@ describe('two talkers: google.ts reads, write/writer.ts writes, and nothing else
   }
 
   test('across all of server/, only calendar/write/* imports the writer, and only it and google.ts name googleFetch', () => {
-    const files = [...new Bun.Glob('**/*.ts').scanSync({ cwd: SERVER })].map((path) => ({ path, body: readFileSync(join(SERVER, path), 'utf8') }));
+    const files = [...new Bun.Glob('**/*.ts').scanSync({ cwd: SERVER })]
+      .map((path) => ({ path: posix(path), body: readFileSync(join(SERVER, path), 'utf8') }));
     expect(files.length).toBeGreaterThan(100);
     expect(files.filter(({ path }) => path.startsWith('modules/calendar/write/')).length).toBeGreaterThan(3);
     expect(serverReach(files)).toEqual([]);

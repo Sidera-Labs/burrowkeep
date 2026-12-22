@@ -52,6 +52,7 @@ export type HeartSummary = { count: number; mine: boolean };
 function viewerOf(ctx: Ctx): string {
   const id = ctx.actor.kind === 'user' ? ctx.actor.user.id : ctx.actor.kind === 'agent' ? ctx.actor.user_id : null;
   const person = id
+    // guests: already filters guests: this is the role check itself, and a guest is refused below
     ? ctx.db.query<{ id: string; role: string; disabled_at: string | null }, [string]>(
       'SELECT id, role, disabled_at FROM users WHERE id = ?',
     ).get(id)
@@ -135,9 +136,8 @@ export const ROUTES: Route[] = [
  */
 export function exportHearts(db: DB): ExportFile[] {
   const rows = db
+    // guests: export/restore/migration: durable per-person content, named by username so a rename cannot poison an archive
     .query<{ asset_id: string; person: string; at: string }, []>(
-      // guests: export/restore: a row names its person by username, and a row
-      // outlives a role change (the live table does too)
       `SELECT h.asset_id, COALESCE(u.username, u.name) AS person, h.at
          FROM pensieve_hearts h JOIN users u ON u.id = h.user_id
         ORDER BY h.asset_id, h.at, h.user_id`,

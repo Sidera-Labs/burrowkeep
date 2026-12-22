@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { guestNameSites, guestSites, selectsUserName } from './guests-sweep.ts';
 import * as sweep from './guests-sweep.ts';
+import { posix, posixAll } from './lib/posix.ts';
 
 /**
  * ISC-29 (Phase 48): every name a viewer receives goes through the
@@ -26,7 +27,9 @@ const NAME_DISPOSITIONS = ['filtered by helper', "returns no other person's name
 const PRAYER_LANE_PENDING: { path: string; text: string }[] = [];
 
 test('ISC-29: every users query that hands out a name goes through the one name seam', () => {
-  const paths = [...new Bun.Glob('server/**/*.ts').scanSync('.')];
+  // Bun.Glob hands back the platform's separator; every expectation here is
+  // written with '/', so the scan is normalised once at the boundary.
+  const paths = posixAll(new Bun.Glob('server/**/*.ts').scanSync('.'));
   expect(paths.length).toBeGreaterThan(0);
   const sites = paths.flatMap((path) => guestNameSites(path, readFileSync(path)));
   const named = sites.filter((site) => site.selectsName);
@@ -64,7 +67,9 @@ test('ISC-29: the name detector reads only the owning select list', () => {
 
 const bytes = (s: string) => new TextEncoder().encode(s);
 test('ISC-6: every server users query has an explicit guest disposition', () => {
-  const paths = [...new Bun.Glob('server/**/*.ts').scanSync('.')];
+  // Bun.Glob hands back the platform's separator; every expectation here is
+  // written with '/', so the scan is normalised once at the boundary.
+  const paths = posixAll(new Bun.Glob('server/**/*.ts').scanSync('.'));
   expect(paths.length).toBeGreaterThan(0);
   const sites = paths.flatMap((path) => guestSites(path, readFileSync(path)));
   expect(sites.length).toBeGreaterThanOrEqual(70);
@@ -146,7 +151,9 @@ test('ISC-62: duplicate allowlisted declarations confer no disposition', () => {
 });
 
 test('ISC-62: every real function allowlist entry is declared exactly once', () => {
-  const paths = [...new Bun.Glob('server/**/*.ts').scanSync('.')];
+  // Bun.Glob hands back the platform's separator; every expectation here is
+  // written with '/', so the scan is normalised once at the boundary.
+  const paths = posixAll(new Bun.Glob('server/**/*.ts').scanSync('.'));
   expect(paths.length).toBeGreaterThan(0);
   const counts = paths.flatMap(path => Object.entries(sweep.guestFunctionCounts(path, readFileSync(path))));
   expect(counts).toHaveLength(5);

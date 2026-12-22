@@ -6,6 +6,7 @@ import { audit } from '../../audit.ts';
 import type { DB } from '../../db.ts';
 import { badRequest, forbidden, notFound } from '../../lib/http.ts';
 import { now, rid } from '../../lib/ids.ts';
+import { nameFor } from '../../lib/guests.ts';
 import { encodeMarker } from '../../lib/marker.ts';
 import {
   completeFolder, exactKeys, fileText, folderEntries, jsonArray, markerRowsByLine,
@@ -75,6 +76,7 @@ function personFor(ctx: Ctx): string {
  */
 function familyPerson(ctx: Ctx): string {
   const person = personFor(ctx);
+  // guests: already filters guests: this IS the role check — a guest is refused on the next line
   const row = ctx.db.query<{ role: string }, [string]>('SELECT role FROM users WHERE id = ?').get(person);
   if (!row || row.role === 'guest') throw forbidden('stories are the family to tell.');
   return person;
@@ -177,7 +179,8 @@ function assetId(value: unknown): string | null {
 /** One story, as the shelf reads it: the teller's name and this person's own state. */
 function storyView(db: DB, row: StoryRow, viewer: string): StoryView {
   const teller = db
-    .query<{ name: string }, [string]>('SELECT name FROM users WHERE id = ?')
+    // guests: filtered by helper: the name passes through nameFor below, which hides a guest teller and gives a child Mom/Dad
+    .query<{ id: string; name: string }, [string]>('SELECT id, name FROM users WHERE id = ?')
     .get(row.teller);
   const heard = db
     .query<{ one: number }, [string, string]>(
@@ -185,7 +188,11 @@ function storyView(db: DB, row: StoryRow, viewer: string): StoryView {
     )
     .get(row.id, viewer);
   // bun:sqlite answers `null` for no row (not `undefined`); `!= null` covers both.
-  return { ...row, teller_name: teller?.name ?? row.teller, listened: heard != null };
+  return {
+    ...row,
+    teller_name: teller ? nameFor(db, teller.id, teller.name, viewer) : row.teller,
+    listened: heard != null,
+  };
 }
 
 /** The shelf is one screen, not the whole archive: it reads a bounded page. */
@@ -204,6 +211,7 @@ const SHELF_PAGE = 200;
 function shelf(db: DB, viewer: string): StoryView[] {
   if (!hasStoriesTable(db)) return [];
   return db
+    // guests: filtered by helper: the teller name is masked by nameFor on the way out, so a guest teller is not shown
     .query<StoryView & { teller_name: string | null; heard: number | null }, [string, number]>(
       `SELECT s.id, s.teller, s.title, s.body_text, s.era_label, s.era_year, s.asset_id,
               s.voice_media_id, s.seconds, s.created_at, s.edited_at, s.deleted_at,
@@ -219,7 +227,9 @@ function shelf(db: DB, viewer: string): StoryView[] {
     .all(viewer, SHELF_PAGE)
     .map((row) => ({
       ...row,
-      teller_name: row.teller_name ?? row.teller,
+      teller_name: row.teller_name === null
+        ? row.teller
+        : nameFor(db, row.teller, row.teller_name, viewer),
       listened: row.heard != null,
     }));
 }
@@ -274,6 +284,7 @@ function wallStory(row: StoryRow & { teller_name: string }): WallStory {
 function panel(ctx: ViewCtx) {
   if (!hasStoriesTable(ctx.db)) return { story: null, week: [] as WallStory[] };
   const newest = ctx.db
+    // guests: filtered by helper: the wall has no viewer, so nameFor hides a guest teller from the kitchen
     .query<StoryRow & { teller_name: string }, []>(
       `SELECT s.*, u.name AS teller_name
          FROM stories_items s JOIN users u ON u.id = s.teller
@@ -283,6 +294,7 @@ function panel(ctx: ViewCtx) {
     .get();
   const since = new Date(ctx.today.getTime() - WALL_WEEK * 24 * 60 * 60 * 1000).toISOString();
   const week = ctx.db
+    // guests: filtered by helper: as above, nameFor hides a guest teller from the wall
     .query<StoryRow & { teller_name: string }, [string]>(
       `SELECT s.*, u.name AS teller_name
          FROM stories_items s JOIN users u ON u.id = s.teller
@@ -290,9 +302,12 @@ function panel(ctx: ViewCtx) {
         ORDER BY s.created_at DESC, s.id LIMIT 3`,
     )
     .all(since);
+  // The wall prints no guest and no child's called word: the seam decides.
+  const masked = (row: StoryRow & { teller_name: string }) =>
+    wallStory({ ...row, teller_name: nameFor(ctx.db, row.teller, row.teller_name, null) });
   return {
-    story: newest ? wallStory(newest) : null,
-    week: week.map(wallStory),
+    story: newest ? masked(newest) : null,
+    week: week.map(masked),
   };
 }
 
@@ -302,8 +317,9 @@ function widget(ctx: ViewCtx) {
     .query<{ n: number }, []>('SELECT COUNT(*) AS n FROM stories_items WHERE deleted_at IS NULL')
     .get()!.n;
   const latest = ctx.db
-    .query<{ title: string; era_label: string | null; name: string }, []>(
-      `SELECT s.title, s.era_label, u.name
+    // guests: filtered by helper: nameFor applies the guest rule and the children's words before a name is printed
+    .query<{ title: string; era_label: string | null; name: string; teller: string }, []>(
+      `SELECT s.title, s.era_label, u.name, s.teller
          FROM stories_items s JOIN users u ON u.id = s.teller
         WHERE s.deleted_at IS NULL
         ORDER BY s.created_at DESC, s.id LIMIT 1`,
@@ -311,7 +327,13 @@ function widget(ctx: ViewCtx) {
     .get();
   return {
     stories: count,
-    latest: latest ? { title: latest.title, era_label: latest.era_label, teller: latest.name } : null,
+    latest: latest
+      ? {
+        title: latest.title,
+        era_label: latest.era_label,
+        teller: nameFor(ctx.db, latest.teller, latest.name, ctx.userId),
+      }
+      : null,
   };
 }
 
@@ -357,6 +379,7 @@ function isEraRow(label: unknown, year: unknown): boolean {
 function exportStories(db: DB): ExportFile[] {
   if (!hasStoriesTable(db)) return [];
   const rows = db
+    // guests: export/restore/migration: durable content keeps the name it was told under and restore writes it back
     .query<StoryRow & { teller_name: string }, []>(
       `SELECT s.*, u.name AS teller_name
          FROM stories_items s JOIN users u ON u.id = s.teller
@@ -364,6 +387,7 @@ function exportStories(db: DB): ExportFile[] {
     )
     .all();
   const heard = db
+    // guests: export/restore/migration: durable per-person listening state, named by username for the archive
     .query<{ story_id: string; user_id: string; user: string; listened_at: string }, []>(
       `SELECT l.story_id, l.user_id, u.username AS user, l.listened_at
          FROM stories_listened l JOIN users u ON u.id = l.user_id

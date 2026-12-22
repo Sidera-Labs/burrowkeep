@@ -10,6 +10,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
+import { posix } from './lib/posix.ts';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { PensievePanelBlock, PensieveSlide, PensieveWallDay, PensieveWallYearDay, ZoneModeView } from '../client/src/api.ts';
@@ -138,7 +139,12 @@ describe('F1 · opening (ISC-1 to ISC-4)', () => {
     });
     const files = [...walk('client/src/wall'), 'client/src/screens/PensieveWall.tsx'].filter((file) => file.endsWith('.tsx'));
     expect(files.length, 'the wall source corpus is not empty').toBeGreaterThan(15);
-    const drawing = files.filter((file) => /<img\b/.test(source(file))).map((file) => relative('client/src', file)).sort();
+    // path.relative answers with the platform separator; the lists below are
+    // written with '/', so the corpus is normalised once here.
+    const drawing = files
+      .filter((file) => /<img\b/.test(source(file)))
+      .map((file) => posix(relative('client/src', file)))
+      .sort();
     // Every wall file that draws a picture is named here with what it draws. A Pensieve memory must be a
     // door into the viewer (Alex, 2026-11-22: "Anytime we see the photo memory things, I want to be able to
     // jump into it"); a picture that is not a memory says so. A new file with an <img> fails this until it
@@ -162,7 +168,9 @@ describe('F1 · opening (ISC-1 to ISC-4)', () => {
     expect(source('client/src/wall/home/PhotoCard.tsx')).toContain('data-photo-open=""');
     expect(source('client/src/wall/front/LeadPhoto.tsx')).toContain('data-photo-open=""');
     expect(source('client/src/screens/PensieveWall.tsx')).toContain('data-pensieve-open=""');
-    expect(source('client/src/wall/home/HomeBoard.tsx')).toContain('<PhotoCard block={blocks?.pensieve} index={turn} onOpen={onMemories} />');
+    // The card also carries the story told about the photo (merge plan phase 4);
+    // the opener is unchanged.
+    expect(source('client/src/wall/home/HomeBoard.tsx')).toContain('<PhotoCard block={blocks?.pensieve} index={turn} onOpen={onMemories} story={blocks?.stories?.story} />');
     expect(source('client/src/wall/views/WallDay.tsx')).toContain('<PensieveWallSection block={blocks.pensieve} index={turn} now={now} onOpen={onMemories} />');
     expect(source('client/src/wall/views/WallDayDoor.tsx')).toContain('<WallDay panel={panel} onMemories={onMemories} />');
     expect(source('client/src/wall/views/WallViewHost.tsx')).toContain('<WallDayDoor panel={panel} onHome={onHome} onMemories={onMemories} />');
