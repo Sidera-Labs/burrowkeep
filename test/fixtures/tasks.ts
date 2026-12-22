@@ -5,6 +5,9 @@ import { seedUsers, userId } from '../../server/seed.ts';
 import { sha256 } from '../../server/lib/ids.ts';
 
 const apps:ReturnType<typeof createApp>[]=[];
+// The wall's panel writes (the PIN door among them) are fenced to the kitchen's
+// networks; tests name loopback as the kitchen, which is where app.fetch lands.
+process.env.BURROW_WALL_NETS='127.0.0.1';
 export function cleanupTasks(){for(const app of apps.splice(0))app.db.close();setSystemTime();}
 export function house() {
   setSystemTime(new Date('2026-10-24T16:00:00Z'));

@@ -132,10 +132,11 @@ function insertMedia(
   id: string,
   kind: 'audio' | 'image' = 'audio',
   bytes = 1_024,
+  uploadedBy: string | null = null,
 ): void {
   db.query(
     `INSERT INTO media (id, kind, mime, ext, bytes, original, uploaded_by, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, NULL, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     id,
     kind,
@@ -143,6 +144,7 @@ function insertMedia(
     kind === 'audio' ? 'wav' : 'png',
     bytes,
     `${id}.${kind === 'audio' ? 'wav' : 'png'}`,
+    uploadedBy,
     new Date().toISOString(),
   );
 }
@@ -460,7 +462,7 @@ describe('owlery flight physics and validation', () => {
     seedUsers(db);
     const sender = userId('Eli');
     claimOwl(db, sender, 4, 'Pip');
-    insertMedia(db, 'voice-over-sixty');
+    insertMedia(db, 'voice-over-sixty', 'audio', 1_024, sender);
 
     expect(() =>
       sendLetter(db, sender, {
@@ -877,7 +879,7 @@ describe('owlery public panel, widget, and audits', () => {
     const broadcaster = userId('Nora');
     claimOwl(app.db, privateSender, 1, 'Private Owl');
     claimOwl(app.db, broadcaster, 2, 'Broadcaster Owl');
-    insertMedia(app.db, 'private-voice-media-id');
+    insertMedia(app.db, 'private-voice-media-id', 'audio', 1_024, privateSender);
 
     const privateId = sendLetter(
       app.db,
@@ -1134,12 +1136,22 @@ describe('owlery export and restore', () => {
         sentAt,
         120,
       );
+      // Sam forwards a recording of his own: a letter's voice is the sender's
+      // upload now (a writer used to be able to mint a claim on any recording whose
+      // id they had learned, and the media door then honoured it).
+      // Different bytes on purpose: media is content-addressed, so re-uploading the
+      // same recording would answer with Maya's id and (correctly) refuse Sam.
+      const samVoice = await storeMedia(
+        db,
+        new File([new Uint8Array([...voiceBytes, 0x01])], 'sam.wav', { type: 'audio/wav' }),
+        sam,
+      );
       const sharedVoiceId = sendLetter(
         db,
         sam,
         {
           audience: userId('Maya'),
-          voice_media_id: voice.id,
+          voice_media_id: samVoice.id,
           voice_seconds: 7,
         },
         sentAt,
@@ -1153,6 +1165,7 @@ describe('owlery export and restore', () => {
         'owlery/owls.json',
         'owlery/care.json',
         `owlery/media/${voice.id}.wav`,
+        `owlery/media/${samVoice.id}.wav`,
       ]);
       const lettersContent = moduleFiles.find(
         (file) => file.path === 'owlery/letters.json',
@@ -1173,7 +1186,7 @@ describe('owlery export and restore', () => {
         expect.objectContaining({ opened: false }),
       );
       expect(letters.find((letter) => letter.id === sharedVoiceId)).toEqual(
-        expect.objectContaining({ opened: false, voice_media_id: voice.id }),
+        expect.objectContaining({ opened: false, voice_media_id: samVoice.id }),
       );
       expect(moduleFiles.find((file) => file.path === 'owlery/letters.md')!.content).toContain(
         '(a drawing)',
