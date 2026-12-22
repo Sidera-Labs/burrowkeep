@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, mock, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
+import { removeScratch } from './lib/scratch.ts';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as nativeBinding from '@open-spaced-repetition/binding';
@@ -102,7 +103,7 @@ beforeAll(() => {
 });
 
 afterAll(() => {
-  rmSync(tmp, { recursive: true, force: true });
+  removeScratch(tmp);
 });
 
 test('history prefixes retain the first zero-day review and exact elapsed days', async () => {

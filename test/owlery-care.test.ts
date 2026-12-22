@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, setSystemTime, spyOn, test } from 'bun:test';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { removeScratch } from './lib/scratch.ts';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApp } from '../server/app.ts';
@@ -101,7 +102,7 @@ beforeAll(() => {
 
 afterAll(() => {
   setSystemTime();
-  rmSync(tmp, { recursive: true, force: true });
+  removeScratch(tmp);
 });
 
 describe('owl care migration', () => {

@@ -17,6 +17,7 @@
  */
 import { afterAll, afterEach, beforeAll, describe, expect, setSystemTime, test } from 'bun:test';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { removeScratch } from './lib/scratch.ts';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApp } from '../server/app.ts';
@@ -122,7 +123,7 @@ afterAll(() => {
     if (value === undefined) delete process.env[name];
     else process.env[name] = value;
   }
-  rmSync(tmp, { recursive: true, force: true });
+  removeScratch(tmp);
 });
 
 describe('route: the wall reads a month, on the LAN only (ISC-107)', () => {

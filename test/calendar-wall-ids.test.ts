@@ -7,6 +7,7 @@
 
 import { afterEach, describe, expect, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
+import { removeScratch } from './lib/scratch.ts';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createUser } from '../server/auth.ts';
@@ -119,7 +120,7 @@ describe('the export and restore carry ids, people, vias, states and the switch,
       expect(read(back)).toEqual([{ google_id: id, name: 'Pat Fixture', username: 'pat.fixture', role: 'guest', via: 'voice', state: 'saved' }]);
       expect(read(back)).toEqual(read(live));
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      removeScratch(dir);
     }
   });
 

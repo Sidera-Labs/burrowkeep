@@ -28,7 +28,9 @@ import { wallImageIds } from './view.ts';
 export const READY: boolean = true;
 
 export const MIGRATIONS: Migration[] = [
-  { name: 'pensieve/004_hearts.sql', sql: readFileSync(join(import.meta.dir, '004_hearts.sql'), 'utf8') },
+  // 004 is held for lane F's Live Photo clips (server/modules/reserved-
+  // migrations.ts), so hearts take the next free number in this module.
+  { name: 'pensieve/005_hearts.sql', sql: readFileSync(join(import.meta.dir, '005_hearts.sql'), 'utf8') },
 ];
 
 const FILE = 'pensieve/hearts.json';
