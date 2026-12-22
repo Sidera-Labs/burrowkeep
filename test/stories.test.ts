@@ -259,7 +259,7 @@ describe('who may tend a story', () => {
     const nan: Actor = {
       kind: 'user',
       scopes: ['stories:read', 'stories:write'],
-      user: { ...actor(guest.id).user, role: 'guest' },
+      user: { ...(actor(guest.id) as Extract<Actor, { kind: 'user' }>).user, role: 'guest' },
     };
     expect(() => call('POST', '/items', { db, viewer: nan, body: { title: 'A guest story', body_text: 'x' } }))
       .toThrow(/family/);
@@ -320,7 +320,7 @@ describe('the export', () => {
 
     const files = stories.exportContent(db);
     const shelf = files.find(({ path }) => path === 'stories/shelf.md')!;
-    const markers = shelf.content.split('\n').filter((line) => line.startsWith('<!-- stories-item:'));
+    const markers = shelf.content!.split('\n').filter((line) => line.startsWith('<!-- stories-item:'));
     expect(markers).toHaveLength(1);
     expect(shelf.content).toContain('&lt;!-- stories-item:');
 
@@ -369,7 +369,7 @@ describe('the export', () => {
     })) as { id: string };
     await call('POST', '/items/:id/listened', { db, viewer: sam, params: { id: created.id } });
     const files = stories.exportContent(db);
-    const listened = JSON.parse(files.find(({ path }) => path === 'stories/listened.json')!.content);
+    const listened = JSON.parse(files.find(({ path }) => path === 'stories/listened.json')!.content!);
     expect(listened[0]).toMatchObject({ user_id: userId('Sam') });
 
     // Sam changes her handle afterwards; the archive still restores.
@@ -527,7 +527,7 @@ describe('the wall block', () => {
     expect(block.story!.first_line).toBe('No indoor plumbing until I was nine.');
     expect(block.week.map((s) => s.title)).toEqual(['The farmhouse']);
     // The block's story is the row just created — not merely one with that title.
-    expect((block.story as { id: string }).id).toBe(fresh.id);
+    expect((block.story as unknown as { id: string }).id).toBe(fresh.id);
   });
 
   test('an empty house says nothing rather than inventing a telling', () => {
