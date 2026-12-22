@@ -72,6 +72,43 @@ afterAll(() => {
 });
 
 describe('guest exclusion from every family-facing surface', () => {
+  test('a guest asking for the family roster receives who is in the house and nothing about how they sign in', async () => {
+    const app = createApp(join(tmp, `${rid('guest-roster')}.sqlite`));
+    seed(app.db);
+    const guest = createUser(app.db, {
+      name: 'Nana',
+      username: 'nana.guest',
+      role: 'guest',
+      auth_kind: 'password',
+      glyph: '🕯',
+      sort: 70,
+    });
+    expect(setGrants(app.db, guest.id, ['map'])).toEqual(['map']);
+    const guestCookie = sessionFor(app, guest.id);
+    const keeperCookie = sessionFor(app, userId('Alex'));
+
+    const asGuest = await json<Record<string, unknown>[]>(
+      await app.fetch(request('/api/people', { cookie: guestCookie })),
+    );
+    expect(asGuest.length).toBeGreaterThan(0);
+    for (const person of asGuest) {
+      // A security review found the roster handed a guest every member's login
+      // handle, birthday, blurb and whether they had a password.
+      expect(Object.keys(person).sort()).toEqual(['glyph', 'id', 'name', 'role', 'slug']);
+      expect(person.username).toBeUndefined();
+      expect(person.birthday).toBeUndefined();
+      expect(person.blurb).toBeUndefined();
+      expect(person.auth_state).toBeUndefined();
+      expect(person.secret_hash).toBeUndefined();
+    }
+
+    // The family still draws the roster it always drew.
+    const asKeeper = await json<Record<string, unknown>[]>(
+      await app.fetch(request('/api/people', { cookie: keeperCookie })),
+    );
+    expect(asKeeper.some((person) => person.birthday !== undefined)).toBe(true);
+  });
+
   test('one Map-only guest is absent from every non-empty family corpus and cannot be selected', async () => {
     const app = createApp(join(tmp, `${rid('guest-exclusion')}.sqlite`));
     seed(app.db);

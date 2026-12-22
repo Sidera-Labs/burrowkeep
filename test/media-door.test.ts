@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApp, MEDIA_GATES } from '../server/app.ts';
-import { COOKIE, createUser, setGrants, updateUser, type Actor } from '../server/auth.ts';
+import { COOKIE, createUser, getUser, scopesForUser, setGrants, updateUser, type Actor } from '../server/auth.ts';
 import { openDb } from '../server/db.ts';
 import { rid, sha256 } from '../server/lib/ids.ts';
 import {
@@ -298,6 +298,37 @@ describe('The core media door keeps its own promise (ISC-533)', () => {
     expect(
       (await fetchMedia(app, voice, { cookie: sessionFor(app, userId('Leo')) })).status,
     ).toBe(403);
+
+    // A guest holds core:read like everyone else, and the module vote alone used to
+    // settle it — so a card's art was reachable by id for exactly the actor the
+    // security review named. The door now requires the module's own scope, and a gate
+    // that loses its scope must VOTE, not vanish: filtering it out read as consent.
+    const nana = createUser(app.db, {
+      name: 'Nana',
+      username: 'nana.card.guest',
+      role: 'guest',
+      auth_kind: 'password',
+      glyph: '🕯',
+      sort: 71,
+    });
+    setGrants(app.db, nana.id, ['map']);
+    const guestCookie = sessionFor(app, nana.id);
+    expect((await fetchMedia(app, picture.id, { cookie: guestCookie })).status).toBe(403);
+    // A child reads her own deck's art: she holds the module's read scope, which is
+    // exactly what the door asks for now.
+    const leo = getUser(app.db, userId('Leo'))!;
+    const leoScopes = scopesForUser(app.db, leo);
+    expect(leoScopes.includes('scriptorium:read'), leoScopes.join(',')).toBe(true);
+    expect(maySeeCardMedia(app.db, { kind: 'user', user: leo, scopes: leoScopes }, picture.id)).toBe(true);
+    const leoAgain = await fetchMedia(app, picture.id, { cookie: sessionFor(app, userId('Leo')) });
+    // ...and not even a child, because these bytes are ALSO a private letter's voice
+    // (the fixture stores the same OGG twice, and media is content-addressed, so the
+    // strictest reference wins). The Keeper, party to everything, still reads it.
+    const votes = MEDIA_GATES.map((gate) => `${gate.module}=${String(gate.may(app.db, { kind: 'user', user: leo, scopes: leoScopes }, picture.id))}`);
+    expect(leoAgain.status, `${await leoAgain.clone().text()} | ${votes.join(' ')}`).toBe(403);
+    expect(
+      (await fetchMedia(app, picture.id, { cookie: sessionFor(app, userId('Alex')) })).status,
+    ).toBe(200);
     expect(
       (await fetchMedia(app, voice, { cookie: sessionFor(app, userId('Maya')) })).status,
     ).toBe(200);

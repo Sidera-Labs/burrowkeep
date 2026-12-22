@@ -1,4 +1,9 @@
-FROM oven/bun:1
+# Two stages so the runtime image never carries the build toolchain. Vite and
+# PostCSS are devDependencies: before this split, `bun install` pulled the whole
+# tree and it shipped in /app/node_modules for nothing — and vite's advisories
+# (a network-exposed dev-server RCE among them) were in the image whether or not
+# anything imported them. The dist it produces is all the runtime needs.
+FROM oven/bun:1 AS build
 
 WORKDIR /app
 
@@ -6,7 +11,20 @@ COPY package.json bun.lock* ./
 RUN bun install --frozen-lockfile
 
 COPY . .
-RUN bun run build && mkdir -p /app/var && chown -R bun:bun /app && chmod 0777 /app/var
+RUN bun run build
+
+# The runtime image: production dependencies only.
+FROM oven/bun:1
+
+WORKDIR /app
+
+COPY package.json bun.lock* ./
+RUN bun install --frozen-lockfile --production && bun pm cache rm
+
+COPY --from=build /app/dist ./dist
+COPY . .
+
+RUN mkdir -p /app/var && chown -R bun:bun /app && chmod 0777 /app/var
 
 ENV NODE_ENV=production
 ENV BURROW_PORT=7780
