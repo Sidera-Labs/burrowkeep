@@ -1163,3 +1163,34 @@ describe('the wall\'s rules on the page', () => {
     expect(source('test/wall-memories.test.tsx')).toContain("'wall/front/LeadPhoto.tsx'");
   });
 });
+
+describe('the front page prints what was told this week', () => {
+  const TELLING = {
+    id: 'sto_front_1', title: 'The farmhouse on the hill', teller_name: 'Grandma Ruth',
+    era_label: 'Early 1960s', seconds: 161, first_line: 'No indoor plumbing until I was nine.',
+  };
+  const withTold = (week: unknown[]) => {
+    const base = panel();
+    return { ...base, blocks: { ...base.blocks, stories: { story: null, week } } } as WallPanel;
+  };
+
+  test('a telling is its own item, naming who told it and about when', () => {
+    const html = draw({ panel: withTold([TELLING]) });
+    expect(html).toContain('data-front-item="stories"');
+    expect(html).toContain('Told this week');
+    expect(html).toContain('The farmhouse on the hill');
+    expect(html).toContain('Grandma Ruth');
+    expect(html).toContain('Early 1960s');
+  });
+
+  test('a week with nothing told prints nothing extra', () => {
+    expect(draw()).not.toContain('data-front-item="stories"');
+    expect(draw({ panel: withTold([]) })).not.toContain('Told this week');
+  });
+
+  test('a telling with no era says so rather than inventing a year', () => {
+    const html = draw({ panel: withTold([{ ...TELLING, era_label: null }]) });
+    expect(html).toContain('Grandma Ruth');
+    expect(html).not.toContain('null');
+  });
+});

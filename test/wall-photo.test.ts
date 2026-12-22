@@ -175,7 +175,7 @@ describe('wall photo · a story told about it', () => {
   test('the seal and its words hold the wall rule: 20px text, no colour-only meaning', () => {
     const css = readFileSync(new URL('../client/src/wall/home/story-seal.css', import.meta.url), 'utf8');
     expect(css).toMatch(/\.wall-story-words b\s*\{[^}]*font:[^}]*20px/s);
-    expect(css).toMatch(/\.wall-story-words span\s*\{[^}]*font-size:\s*20px/s);
+    expect(css).toMatch(/\.wall-story-era\s*\{[^}]*font-size:\s*20px/s);
     // It is drawn inside the card, and a tap belongs to the card's control.
     expect(css).toMatch(/\.wall-story-seal\s*\{[^}]*position:\s*absolute/s);
     expect(css).toMatch(/\.wall-story-seal\s*\{[^}]*pointer-events:\s*none/s);

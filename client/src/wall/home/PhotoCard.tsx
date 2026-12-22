@@ -80,7 +80,9 @@ function StorySeal({ story }: { story: WallStory }) {
       <span className="wall-story-orb" aria-hidden="true" />
       <span className="wall-story-words">
         <b>{story.teller_name}</b>
-        <span>{story.era_label ?? 'no date written down'}</span>
+        <span className="wall-story-era">
+          {story.era_label ?? 'no date written down'}
+        </span>
       </span>
     </div>
   );
