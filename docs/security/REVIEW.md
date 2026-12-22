@@ -89,6 +89,28 @@ routing or the actor was resolved. It matches the routes themselves now.
 The runtime image installed devDependencies and shipped the vite tree; it is two
 stages now, and the lockfile refresh takes the dependency check to zero advisories.
 
+**Verified, not asserted:** the image builds (`docker build` clean), runs
+(`/healthz` 200, `/api/panel` with every block including `stories`, the served document
+carrying the CSP over real HTTP), and the runtime stage carries 12 `node_modules`
+entries with no `vite`, `postcss` or `rollup`.
+
+## Verified by running it
+
+- **The restore drill passes** on the seeded house, both generations, with generation 2's
+  export byte-identical: `live → export → restore` and `generation 1 → export → restore`.
+  It failed before this round with `stories item marker 0 is malformed` — the exporter
+  wrote a voice *length* with no recording, which restore correctly refuses, so one
+  poisoned row made the only backup unrestorable. The exporter now writes the pair the
+  routes would have written.
+- **The media sweep** reports 0 rows on the seeded house (nothing unreferenced for 24 h).
+- **The wall's fence** refuses a panel write from a network it does not name
+  (`panel-lan-guard`, `wall-touch-timer` and the tasks/koin suites drive it from a named
+  and an unnamed address). Note for a Docker deployment: Docker Desktop's port proxy
+  makes a published port look like loopback *inside* the container, so a wall door
+  published that way answers as if the request came from the kitchen — the fence cannot
+  tell them apart. Publish nothing but the portal, or run with `--network host`.
+
+
 ## What a Keeper must be told
 
 - **`BURROW_WALL_NETS` is the whole lock on the login-free wall doors.** Set it to the

@@ -7,6 +7,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { removeScratch } from './lib/scratch.ts';
 import { join } from 'node:path';
 import { openDb, type DB } from '../server/db.ts';
 import { writeExport } from '../server/export.ts';
@@ -107,7 +108,7 @@ beforeAll(() => {
 });
 
 afterAll(() => {
-  rmSync(tmp, { recursive: true, force: true });
+  removeScratch(tmp);
 });
 
 describe('Grocery export and restore parity', () => {

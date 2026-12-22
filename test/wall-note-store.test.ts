@@ -3,7 +3,7 @@
  * wall-kit F6: ISC-53, ISC-54, ISC-55, ISC-115, ISC-116).
  * Made-up lines only; no family data.
  */
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -265,13 +265,13 @@ describe('the note store: every finished line reaches the house, once (ISC-54, I
 
 describe('the store against the real house: lines, a lost answer, a clear and its Undo', () => {
   let tmp: string;
-  const before = process.env.BURROW_WALL_NETS;
-  beforeAll(() => { tmp = mkdtempSync(join(tmpdir(), 'burrow-wall-note-')); process.env.BURROW_WALL_NETS = '192.0.2.0/24'; });
-  afterAll(() => {
-    rmSync(tmp, { recursive: true, force: true });
-    if (before === undefined) delete process.env.BURROW_WALL_NETS;
-    else process.env.BURROW_WALL_NETS = before;
-  });
+  beforeAll(() => { tmp = mkdtempSync(join(tmpdir(), 'burrow-wall-note-')); });
+  // The fence is named per test, not once per file: the suite's preload clears leaked
+  // fence values before every test, so a value set in beforeAll would be gone by the time
+  // the first request is made.
+  beforeEach(() => { process.env.BURROW_WALL_NETS = '192.0.2.0/24'; });
+  afterEach(() => { delete process.env.BURROW_WALL_NETS; });
+  afterAll(() => { rmSync(tmp, { recursive: true, force: true }); });
 
   test('what the wall shows is what the house holds, even when an answer is lost after the house saved the line', async () => {
     const app = createApp(join(tmp, `${rid('wall-note')}.sqlite`));

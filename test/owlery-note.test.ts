@@ -6,6 +6,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { removeScratch } from './lib/scratch.ts';
 import { join } from 'node:path';
 import { createApp } from '../server/app.ts';
 import { COOKIE } from '../server/auth.ts';
@@ -44,7 +45,7 @@ const before = process.env.BURROW_WALL_NETS;
 beforeAll(() => {
   tmp = mkdtempSync(join(tmpdir(), 'burrow-owlery-note-'));
 });
-afterAll(() => rmSync(tmp, { recursive: true, force: true }));
+afterAll(() => removeScratch(tmp));
 afterEach(() => {
   if (before === undefined) delete process.env.BURROW_WALL_NETS;
   else process.env.BURROW_WALL_NETS = before;

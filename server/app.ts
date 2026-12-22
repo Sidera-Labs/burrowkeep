@@ -1,10 +1,11 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { ankiMark } from './modules/scriptorium/anki-state.ts';
 import { studySwitched } from './modules/scriptorium/study/state.ts';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { readRequestBody, type JsonBodyOptions } from './lib/request-body.ts';
 import type { DB } from './db.ts';
 import { openDb, defaultDbPath } from './db.ts';
+import { sha256 } from './lib/ids.ts';
 import { allMigrations, MODULES, navigation } from './modules/index.ts';
 import { audit, recentAudit } from './audit.ts';
 import { activityForUser, handleAdmin } from './admin.ts';
@@ -124,6 +125,11 @@ export function documentViewer(db: DB, req: Request, path: string, today: Date):
 
 const CLIENT_DIST = join(import.meta.dir, '..', 'client', 'dist');
 
+/** The short fingerprint of a database path, shared by `/healthz` and `reset-family`. */
+export function dbFingerprint(dbPath: string): string {
+  return sha256(resolve(dbPath)).slice(0, 12);
+}
+
 export function createApp(dbPath = defaultDbPath()): {
   db: DB;
   arcade: null;
@@ -137,7 +143,7 @@ export function createApp(dbPath = defaultDbPath()): {
       let response: Response;
       try {
         const legacyClears = prepareSessionRequest(req, secure);
-        response = await handle(db, req, ip, secure);
+        response = await handle(db, req, ip, secure, dbFingerprint(dbPath));
         for (const cookie of legacyClears) if (!response.headers.getSetCookie().includes(cookie)) response.headers.append('set-cookie', cookie);
       } catch (err) {
         // `handle` answers its own throws; this catches one from outside it, so even that answer leaves stamped.
@@ -192,6 +198,8 @@ async function handle(
   req: Request,
   ip: string,
   secure: boolean,
+  /** The database this process is serving, as a fingerprint (`/healthz` reports it). */
+  dbKey = '',
 ): Promise<Response> {
   const allowedHosts = process.env.BURROW_ALLOWED_HOSTS;
   if (allowedHosts !== undefined) {
@@ -212,7 +220,13 @@ async function handle(
 
   try {
     if (path === '/healthz' && (req.method === 'GET' || req.method === 'HEAD')) {
-      return json({ ok: true });
+      // A fingerprint, not a path: `reset-family` refuses to rewrite a database a live
+      // server is holding, and a bare "something answers on this port" also refused when
+      // the answer came from an unrelated server on a different database (a stale one
+      // left on the default port made every reset look blocked). The fingerprint is a
+      // prefix of the database path's hash, so the two agree exactly without the
+      // unauthenticated endpoint naming a directory.
+      return json({ ok: true, db: dbKey });
     }
     if (path.startsWith('/api/')) {
       const site = req.headers.get('sec-fetch-site');

@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openDb } from '../server/db.ts';
+import { dbFingerprint } from '../server/app.ts';
 import { allMigrations } from '../server/modules/index.ts';
 import { resolvePassage } from '../server/modules/scriptorium/esv.ts';
 import {
@@ -233,7 +234,10 @@ describe('ISC-7, ISC-46, ISC-49 seed starter, pronouns, family.local.json, and s
         port: 0,
         fetch(req) {
           if (new URL(req.url).pathname === '/healthz') {
-            return new Response('ok', { status: 200 });
+            // A Burrow holding THIS database answers with its fingerprint; the reset must
+            // refuse. (The guard compares databases, not "something answered on the port":
+            // an unrelated server left on the default port used to block every reset.)
+            return Response.json({ ok: true, db: dbFingerprint(customDbPath) });
           }
           return new Response('not found', { status: 404 });
         },
@@ -244,6 +248,26 @@ describe('ISC-7, ISC-46, ISC-49 seed starter, pronouns, family.local.json, and s
           /Stop the running Burrow server first/,
         );
 
+        // A server on the same port serving a DIFFERENT database is not holding this one:
+        // the reset proceeds rather than waiting for a stranger to stop.
+        const other = Bun.serve({
+          port: 0,
+          fetch(req) {
+            if (new URL(req.url).pathname === '/healthz') {
+              return Response.json({ ok: true, db: dbFingerprint(join(tmp, 'somebody-else.sqlite')) });
+            }
+            return new Response('not found', { status: 404 });
+          },
+        });
+        try {
+          process.env.BURROW_PORT = String(other.port);
+          const moved = await resetFamily(customDbPath, { yes: true });
+          expect(moved.issued.length).toBe(FAMILY.length);
+        } finally {
+          other.stop(true);
+        }
+
+        process.env.BURROW_PORT = String(srv.port);
         const res = await resetFamily(customDbPath, { yes: true, skipServerCheck: true });
         expect(res.configPath).toBe(dockerVolumeFamilyPath);
         expect(res.issued.length).toBe(FAMILY.length);

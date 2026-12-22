@@ -2,6 +2,7 @@ import { Database } from 'bun:sqlite';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { removeScratch } from './lib/scratch.ts';
 import { join } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ImpersonationBanner } from '../client/src/App.tsx';
@@ -31,7 +32,7 @@ beforeAll(() => {
 });
 
 afterAll(() => {
-  rmSync(tmp, { recursive: true, force: true });
+  removeScratch(tmp);
 });
 
 function freshApp(): App {

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { removeScratch } from './lib/scratch.ts';
 import { join } from 'node:path';
 import { createApp } from '../server/app.ts';
 import { mintToken, setDisabled } from '../server/auth.ts';
@@ -32,7 +33,7 @@ beforeAll(() => {
 });
 
 afterAll(() => {
-  rmSync(tmp, { recursive: true, force: true });
+  removeScratch(tmp);
 });
 
 function freshApp(): App {

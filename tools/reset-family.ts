@@ -2,6 +2,7 @@ import { Database } from 'bun:sqlite';
 import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { defaultDbPath, openDb } from '../server/db.ts';
+import { dbFingerprint } from '../server/app.ts';
 import { allMigrations } from '../server/modules/index.ts';
 import {
   initialCredentialsPath,
@@ -19,21 +20,28 @@ export type ResetFamilyOptions = {
   skipServerCheck?: boolean;
 };
 
-export async function checkServerRunning(): Promise<void> {
+export async function checkServerRunning(targetDbPath?: string): Promise<void> {
   if (process.env.BURROW_RESET_ALLOW_RUNNING === '1') return;
-  let liveServer = false;
+  let liveDb: string | null = null;
   try {
     const port = process.env.BURROW_PORT || process.env.PORT || '7780';
     const res = await fetch(`http://127.0.0.1:${port}/healthz`, {
       signal: AbortSignal.timeout(300),
     });
-    liveServer = res.status > 0;
+    if (res.status > 0) {
+      const body = (await res.json().catch(() => null)) as { db?: unknown } | null;
+      liveDb = typeof body?.db === 'string' ? body.db : null;
+    }
   } catch {
-    liveServer = false;
+    liveDb = null;
   }
-  if (liveServer) {
-    throw new Error('Stop the running Burrow server first before running reset-family');
-  }
+  if (liveDb === null) return;
+  // Something answers on the port. Refuse only if it is holding the database this reset
+  // would rewrite: a stale server left on the default port with a different database used
+  // to make every reset look blocked, and its own database is never at risk.
+  const target = dbFingerprint(targetDbPath ?? defaultDbPath());
+  if (liveDb !== target) return;
+  throw new Error('Stop the running Burrow server first before running reset-family');
 }
 
 function queryScalar(db: Database, sql: string, ...params: any[]): number {
@@ -92,7 +100,7 @@ export async function resetFamily(
   const confirmedYes = opts?.yes ?? maybeOptions?.yes ?? defaultYesFromEnvOrArgv();
 
   if (!opts?.skipServerCheck && !maybeOptions?.skipServerCheck) {
-    await checkServerRunning();
+    await checkServerRunning(dbPath);
   }
 
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');

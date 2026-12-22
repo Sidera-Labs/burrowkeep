@@ -1,0 +1,5 @@
+[test]
+# The suite shares one process, so one file's environment can change another file's
+# meaning. The preload clears the wall fence before every test; a file that needs a
+# fence names it in its own beforeEach or fixture.
+preload = ["./test/preload.ts"]

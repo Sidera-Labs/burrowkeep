@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { removeScratch } from './lib/scratch.ts';
 import { tmpdir } from 'node:os';
@@ -38,15 +38,16 @@ let tmp: string;
 
 beforeAll(() => {
   tmp = mkdtempSync(join(tmpdir(), 'burrow-grocery-panel-'));
-  // The panel's write route is fenced to the kitchen's networks (a security
-  // review finding: it was open to anyone the server answered). In tests the
-  // fence fails closed unless the nets are named, so this file names them and
-  // the requests come from loopback.
-  process.env.BURROW_WALL_NETS = '127.0.0.1';
 });
 
+// The panel's write route is fenced to the kitchen's networks (a security review
+// finding: it was open to anyone the server answered). The fence fails closed unless the
+// nets are named, so this file names them for each test — the suite's preload clears a
+// leaked fence before every test, which would undo a value set once in beforeAll.
+beforeEach(() => { process.env.BURROW_WALL_NETS = '127.0.0.1'; });
+afterEach(() => { delete process.env.BURROW_WALL_NETS; });
+
 afterAll(() => {
-  delete process.env.BURROW_WALL_NETS;
   removeScratch(tmp);
 });
 

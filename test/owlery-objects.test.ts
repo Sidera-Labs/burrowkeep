@@ -9,6 +9,7 @@ import {
   statSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { removeScratch } from './lib/scratch.ts';
 import { join } from 'node:path';
 import { Database } from 'bun:sqlite';
 import { createApp } from '../server/app.ts';
@@ -93,7 +94,7 @@ beforeAll(() => {
 
 afterAll(() => {
   setSystemTime();
-  rmSync(tmp, { recursive: true, force: true });
+  removeScratch(tmp);
 });
 
 describe('owlery objects migration', () => {

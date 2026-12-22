@@ -7,6 +7,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test';
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { removeScratch } from './lib/scratch.ts';
 import { join } from 'node:path';
 import { createElement } from 'react';
 import { createApp } from '../server/app.ts';
@@ -36,7 +37,7 @@ const M = '/api/m/grocery';
 
 let tmp: string;
 beforeAll(() => { tmp = mkdtempSync(join(tmpdir(), 'burrow-dinner-')); });
-afterAll(() => rmSync(tmp, { recursive: true, force: true }));
+afterAll(() => removeScratch(tmp));
 afterEach(() => { setDinnerClock(); setDinnerSectionClock(); });
 
 function freshApp(): App {

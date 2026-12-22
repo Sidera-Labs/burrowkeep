@@ -12,6 +12,7 @@ import {
   rmSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { removeScratch } from './lib/scratch.ts';
 import { join } from 'node:path';
 import { createApp } from '../server/app.ts';
 import {
@@ -222,7 +223,7 @@ afterEach(() => {
 
 afterAll(() => {
   restoreKeys();
-  rmSync(tmp, { recursive: true, force: true });
+  removeScratch(tmp);
 });
 
 describe('Illuminator draft sets', () => {
