@@ -111,11 +111,12 @@ function decadeEra(decade: number, qualifier: { label: string; offset: number } 
 /**
  * The chips the composer offers, in the order a shelf reads them. These are
  * labels only: every one of them round-trips through `parseEra`, which
- * `test/era.test.ts` holds.
+ * `test/era.test.ts` holds. This is the ONLY list — the composer imports it, so
+ * a chip can never be offered that the parser would refuse.
  */
 export const ERA_CHIPS: readonly string[] = [
   'Early 1900s', '1910s', '1920s', '1930s', '1940s', '1950s',
-  '1960s', '1970s', '1980s', '1990s', '2000s', '2010s',
+  'Early 1960s', '1960s', 'Late 1960s', '1970s', '1980s', '1990s', '2000s', '2010s',
 ] as const;
 
 /**

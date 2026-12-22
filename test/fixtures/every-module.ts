@@ -34,7 +34,7 @@ export function populateEveryModule(db: DB, exportDir: string): void {
   populateTasks(db);
   populateMap(db);
   populateCalendarWall(db);
-  populateStories(db);
+  populateStories(db, media.voice);
 }
 
 const AT = '2026-09-01T10:00:00.000Z';
@@ -50,15 +50,40 @@ function populateCalendarWall(db: DB): void {
     .run(`b0${'7'.repeat(32)}`, nora());
 }
 
-/** One story with an era, and one person who has heard it: both of the module's tables. */
-function populateStories(db: DB): void {
+/**
+ * Both of the module's tables, and every column the export writes.
+ *
+ * The first draft seeded only the trivial row, so the whole-app byte-identity
+ * gate never carried a story's voice, its photo, or a soft-erased telling —
+ * the parts whose failure is silent (a media row the sweep orphans, a column
+ * that stops round-tripping). A phase 1-4 audit found that gap.
+ */
+function populateStories(db: DB, voice: string): void {
   db.query(
     `INSERT INTO stories_items
-       (id, teller, title, body_text, era_label, era_year, asset_id, created_at, edited_at, deleted_at)
-     VALUES (?, ?, ?, ?, ?, ?, NULL, ?, NULL, NULL)`,
+       (id, teller, title, body_text, era_label, era_year, asset_id, created_at, edited_at, deleted_at, voice_media_id, seconds)
+     VALUES (?, ?, ?, ?, ?, ?, NULL, ?, NULL, NULL, NULL, NULL)`,
   ).run(
     'sto_zz_fixture_a', alex(), 'Zz Fixture Story', 'The farmhouse had no indoor plumbing.',
     'Early 1960s', 1961, AT,
+  );
+  // A second telling carries the voice columns and a photograph it is about.
+  db.query(
+    `INSERT INTO stories_items
+       (id, teller, title, body_text, era_label, era_year, asset_id, created_at, edited_at, deleted_at, voice_media_id, seconds)
+     VALUES (?, ?, ?, ?, NULL, NULL, ?, ?, ?, NULL, ?, ?)`,
+  ).run(
+    'sto_zz_fixture_voice', nora(), 'Zz Fixture Told Aloud', 'She told it into the phone.',
+    '0e4d5f8a-1b2c-4d3e-8f90-a1b2c3d4e5f6', AT, '2026-09-01T08:30:00.000Z', voice, 161,
+  );
+  // A third was edited once and erased: both columns must survive the round trip.
+  db.query(
+    `INSERT INTO stories_items
+       (id, teller, title, body_text, era_label, era_year, asset_id, created_at, edited_at, deleted_at, voice_media_id, seconds)
+     VALUES (?, ?, ?, ?, NULL, NULL, NULL, ?, ?, ?, NULL, NULL)`,
+  ).run(
+    'sto_zz_fixture_erased', alex(), 'Zz Fixture Erased', 'That one was taken back.',
+    AT, '2026-09-03T07:00:00.000Z', '2026-09-04T07:00:00.000Z',
   );
   db.query('INSERT INTO stories_listened (story_id, user_id, listened_at) VALUES (?, ?, ?)')
     .run('sto_zz_fixture_a', nora(), '2026-09-02T09:00:00.000Z');
@@ -96,12 +121,15 @@ function addMedia(db: DB, exportDir: string, bytes: Uint8Array, uploadedBy: stri
   return id;
 }
 
-function populateMedia(db: DB, exportDir: string): { picture: string; plate: string } {
+function populateMedia(db: DB, exportDir: string): { picture: string; plate: string; voice: string } {
   const png = (tail: string) =>
     new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ...Buffer.from(tail)]);
   return {
     picture: addMedia(db, exportDir, png('every-module verse picture'), alex()),
     plate: addMedia(db, exportDir, png('every-module illuminator plate'), alex()),
+    // A story's voice note: real bytes, so the export carries media/<id>.<ext>
+    // and the restore has to bring it back (phase 3's silent failure mode).
+    voice: addMedia(db, exportDir, new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 0x93, 0x42, 0x82, 0x88, 0x77, 0x65, 0x62, 0x6d, ...Buffer.from('every-module story voice')]), nora()),
   };
 }
 

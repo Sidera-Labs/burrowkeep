@@ -943,7 +943,13 @@ function ComposeView({
   }, [recorder.media, recorder.duration]);
 
   useEffect(() => {
-    if (recorder.error) setNotice(recorder.error);
+    // The house's own words for a failed upload: a server string in the Owlery's
+    // notice slot would be the only line on this screen not written by the house.
+    if (recorder.error) {
+      setNotice(recorder.error === 'your owl could not hear that voice — please try once more'
+        ? 'that voice did not upload'
+        : recorder.error);
+    }
   }, [recorder.error]);
 
   useEffect(() => {
@@ -1677,7 +1683,15 @@ function ComposeView({
               disabled={draftLocked}
               requesting={recorder.requesting}
               uploading={recorder.uploading}
-              startRecording={() => { if (!draftLocked) void recorder.start(); }}
+              startRecording={() => {
+                if (draftLocked) return;
+                // Starting a new take lets go of the old voice first: a letter
+                // could never hold one recording while another was being made
+                // (the pre-migration recorder did the same, and it is what a
+                // person means by "record again").
+                setVoice(null);
+                void recorder.start();
+              }}
               stopRecording={(discard) => {
                 if (draftLocked) return;
                 if (discard) { setVoice(null); void recorder.discard(); } else void recorder.stop();

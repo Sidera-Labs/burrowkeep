@@ -5,16 +5,15 @@
    photo card's own box, so a day with no story leaves the card exactly as it
    was: nothing moves, nothing is added to the stage's geometry.
 
-   Tokens only (design/tokens.css): the wall's gold foil and light text on the
-   ground. Read-only — the seal is not a control; the card's tap still opens the
-   photos. No word below 20px and no colour-only meaning (AGENTS.md §3).
-   ============================================================ */
+   Tokens only (design/tokens.css). Read-only — the seal is not a control; the
+   card's tap still opens the photos. No word below 20px and no colour-only
+   meaning (AGENTS.md §3).
 
-.wall-photo {
-  /* The seal is drawn inside the card's box, never past it. */
-  position: relative;
-  overflow: hidden;
-}
+   The plate is OPAQUE on purpose. Over a photograph a scrim cannot promise
+   contrast — the first draft faded a 16% gold wash into the card's drop-shadow
+   token, which measured about 1.5:1 against a pale photo and would have
+   depended on the picture to be readable from across a kitchen.
+   ============================================================ */
 
 .wall-story-seal {
   position: absolute;
@@ -29,7 +28,7 @@
   padding: 6px 8px;
   border: 2px solid var(--gold);
   border-radius: 8px;
-  background: linear-gradient(180deg, var(--wash), var(--wall-shade-2));
+  background: var(--surface);
   /* A tap belongs to the card's control, never to the seal. */
   pointer-events: none;
 }
@@ -56,7 +55,7 @@
 .wall-story-words b {
   flex: 0 1 auto;
   font: 400 20px/24px var(--wall-serif);
-  color: var(--gold-bright, var(--wall-foil));
+  color: var(--ink);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -67,8 +66,15 @@
   min-width: 0;
   font-size: 20px;
   line-height: 24px;
-  color: var(--on-bg);
+  color: var(--ink-2);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* The note place narrows the photo card to ~292px. There the orb costs more
+   than it gives: 'Grandma Ruth · Early 1960s' fits the words' full width but
+   not the words beside a 38px orb, and an ordinary name must not be cut. */
+.wall[data-places~="note"] .wall-story-orb {
+  display: none;
 }

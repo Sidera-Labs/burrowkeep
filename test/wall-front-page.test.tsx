@@ -1181,6 +1181,15 @@ describe('the front page prints what was told this week', () => {
     expect(html).toContain('The farmhouse on the hill');
     expect(html).toContain('Grandma Ruth');
     expect(html).toContain('Early 1960s');
+    // ONE line, never a list: the column is a fixed box with overflow: clip.
+    expect(html.match(/wall-front-told-title/g)).toHaveLength(1);
+    expect(html).not.toContain('<ul');
+  });
+
+  test('a second telling is counted out loud, never stacked into the column', () => {
+    const html = draw({ panel: withTold([TELLING, { ...TELLING, id: 'sto_2', title: 'The kitchen' }, { ...TELLING, id: 'sto_3' }]) });
+    expect(html).toContain('+2 more');
+    expect(html.match(/wall-front-told-title/g)).toHaveLength(1);
   });
 
   test('a week with nothing told prints nothing extra', () => {
@@ -1190,7 +1199,16 @@ describe('the front page prints what was told this week', () => {
 
   test('a telling with no era says so rather than inventing a year', () => {
     const html = draw({ panel: withTold([{ ...TELLING, era_label: null }]) });
-    expect(html).toContain('Grandma Ruth');
+    // The house copy the seal uses too — not silence, and never the word "null".
+    expect(html).toContain('no date written down');
     expect(html).not.toContain('null');
+  });
+
+  test('the row is bounded to one line in the stylesheet it depends on', () => {
+    const css = readFileSync(new URL('../client/src/wall/front/wall-front.css', import.meta.url), 'utf8');
+    expect(css).toMatch(/\.wall-front-told\s*\{[^}]*height:\s*34px/s);
+    expect(css).toMatch(/\.wall-front-told\s*\{[^}]*white-space:\s*nowrap/s);
+    expect(css).toMatch(/\.wall-front-told-title\s*\{[^}]*font:\s*400\s*22px/s);
+    expect(css).toMatch(/\.wall-front-told-by\s*\{[^}]*font-size:\s*20px/s);
   });
 });

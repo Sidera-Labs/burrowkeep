@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { api, type Person, type Story } from '../api.ts';
 import { useVoiceNote } from '../use-voice-note.ts';
 import { Masthead } from '../ui.tsx';
+import { ERA_CHIPS } from '../../../shared/era.ts';
 import './stories.css';
 
 /**
@@ -14,12 +15,11 @@ import './stories.css';
  *
  * An era is offered as a chip, never typed into a date field — a label and a
  * sortable anchor year, kept apart, so `1950s` never resurfaces as "N years ago
- * today" on the first of January.
+ * today" on the first of January. The chips are the shared list
+ * (`shared/era.ts`), not a second copy: every one of them is proven to parse
+ * back to itself, and the composer can only offer what the parser accepts (a
+ * phase 1-4 audit found the two lists had already drifted).
  */
-const ERA_CHIPS: readonly string[] = [
-  '1920s', '1930s', '1940s', '1950s', 'Early 1960s', '1960s', 'Late 1960s',
-  '1970s', '1980s', '1990s', '2000s', '2010s',
-];
 
 function message(error: unknown): string {
   return error instanceof Error ? error.message : 'The shelf did not answer.';
@@ -37,7 +37,19 @@ export function Stories({ me }: { me: Person }) {
   const [body, setBody] = useState('');
   const [era, setEra] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  /** Stories whose 'heard' or 'erase' is in flight: a second tap is refused. */
+  const [pending, setPending] = useState<readonly string[]>([]);
   const voice = useVoiceNote();
+  // The composer's ceiling, named once: the copy under the countdown and the
+  // ten-second warning both read it.
+  const MAX_SECONDS = 300;
+  // A take that is being fetched, recorded or uploaded is not a take yet: filing
+  // the story now would keep the words and throw the voice away.
+  const takeInFlight =
+    voice.state === 'recording' ||
+    voice.state === 'saving' ||
+    voice.requesting ||
+    voice.uploading;
 
   const load = () =>
     api.storiesShelf()
@@ -79,20 +91,29 @@ export function Stories({ me }: { me: Person }) {
   }
 
   async function heard(story: Story) {
+    if (pending.includes(story.id)) return;
+    setPending((now) => [...now, story.id]);
     try {
       await api.listenToStory(story.id);
       await load();
     } catch (error) {
       setNotice(message(error));
+    } finally {
+      setPending((now) => now.filter((id) => id !== story.id));
     }
   }
 
   async function erase(story: Story) {
+    if (pending.includes(story.id)) return;
+    setPending((now) => [...now, story.id]);
     try {
       await api.eraseStory(story.id);
       await load();
+      setNotice('That one is erased. The house keeps it in the archive.');
     } catch (error) {
       setNotice(message(error));
+    } finally {
+      setPending((now) => now.filter((id) => id !== story.id));
     }
   }
 
@@ -138,15 +159,31 @@ export function Stories({ me }: { me: Person }) {
           />
         </label>
         <div className="stories-voice">
-          {voice.state === 'idle' ? (
-            <button type="button" className="stories-record" onClick={() => void voice.start()}>
-              <span className="stories-record-dot" aria-hidden="true" /> Record a voice note
-            </button>
+          {!voice.supported ? (
+            <span className="stories-recording">
+              This browser cannot record a voice note — a phone or a tablet can.
+            </span>
+          ) : voice.state === 'idle' ? (
+            <>
+              <button type="button" className="stories-record" onClick={() => void voice.start()}>
+                <span className="stories-record-dot" aria-hidden="true" /> Record a voice note
+              </button>
+              {voice.requesting ? (
+                <span className="stories-recording" role="status">Asking for the microphone…</span>
+              ) : null}
+            </>
           ) : voice.state === 'recording' ? (
             <>
-              <span className="stories-recording" role="status">
+              {/* One announcement at the start, not one a second: the countdown is
+                  drawn, and a live region that ticks 300 times drowns everything else
+                  (the Owlery announces only its last ten seconds, and so does this). */}
+              <span className="stories-recording">
                 <span className="stories-record-dot live" aria-hidden="true" />
                 Recording {clock(voice.seconds)} · up to 5:00
+              </span>
+              {/* A second live region that speaks once, not once a second. */}
+              <span role="status">
+                {voice.seconds >= MAX_SECONDS - 10 ? 'Ten seconds left' : ''}
               </span>
               <button type="button" className="stories-keep" onClick={() => void voice.stop()}>
                 Stop
@@ -156,9 +193,7 @@ export function Stories({ me }: { me: Person }) {
             <span className="stories-recording" role="status">Saving the recording…</span>
           ) : (
             <>
-              <span className="stories-recording" role="status">
-                Voice note kept · {voice.duration === null ? '' : clock(voice.duration)}
-              </span>
+              <span className="stories-recording">Voice note kept · {voice.duration === null ? '' : clock(voice.duration)}</span>
               <button type="button" className="stories-heard-btn" onClick={() => void voice.discard()}>
                 Record again
               </button>
@@ -168,8 +203,11 @@ export function Stories({ me }: { me: Person }) {
         </div>
         <div className="stories-actions">
           <p className="stories-note">Nothing leaves this house.</p>
-          <button className="stories-keep" type="submit" disabled={saving || voice.state === 'recording'}>
-            {saving ? 'Keeping…' : 'Keep it'}
+          {/* A take in flight is not submittable: saving now would file the story
+              without its voice and then discard the recording (a phase 1-4 audit
+              finding, reproduced by tapping Stop then Keep). */}
+          <button className="stories-keep" type="submit" disabled={saving || takeInFlight}>
+            {saving ? 'Keeping…' : voice.state === 'recording' || takeInFlight ? 'Wait for the recording…' : 'Keep it'}
           </button>
         </div>
       </form>
@@ -195,7 +233,12 @@ export function Stories({ me }: { me: Person }) {
                 {story.voice_media_id && story.seconds ? (
                   <div className="stories-play">
                     {/* The recording is a media row: one URL, no second store. */}
-                    <audio controls preload="none" src={`/api/media/${encodeURIComponent(story.voice_media_id)}`} />
+                    <audio
+                      controls
+                      preload="none"
+                      src={`/api/media/${encodeURIComponent(story.voice_media_id)}`}
+                      aria-label={`Play ${story.teller_name}'s voice note, ${clock(story.seconds)}`}
+                    />
                     <span className="stories-play-length">{clock(story.seconds)}</span>
                   </div>
                 ) : null}
@@ -203,12 +246,27 @@ export function Stories({ me }: { me: Person }) {
                   {story.listened ? (
                     <span className="stories-heard">Heard</span>
                   ) : (
-                    <button type="button" className="stories-heard-btn" onClick={() => void heard(story)}>
+                    <button
+                      type="button"
+                      className="stories-heard-btn"
+                      disabled={pending.includes(story.id)}
+                      onClick={(event) => {
+                        // The control survives its own success, so focus is not
+                        // dropped to <body> under a list that re-renders.
+                        event.currentTarget.focus();
+                        void heard(story);
+                      }}
+                    >
                       I have heard it
                     </button>
                   )}
                   {me.role === 'admin' || story.teller === me.id ? (
-                    <button type="button" className="stories-erase" onClick={() => void erase(story)}>
+                    <button
+                      type="button"
+                      className="stories-erase"
+                      disabled={pending.includes(story.id)}
+                      onClick={() => void erase(story)}
+                    >
                       Erase
                     </button>
                   ) : null}

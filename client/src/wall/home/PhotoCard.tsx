@@ -66,10 +66,13 @@ export function PhotoCard({ block, index, onOpen, story }: {
 }
 
 /**
- * The seal: who told it, about when, and the first line — the wall's way in to
- * the shelf. Read-only, so it carries no control of its own; a tap anywhere on
- * the card still opens the photos from this day, which is where the telling
- * lives (`/stories` on a phone or a laptop).
+ * The seal: who told it and about when — the wall's quiet marker that this
+ * house has been telling stories. Read-only, so it carries no control of its
+ * own; a tap anywhere on the card still opens the photos from this day, and the
+ * telling itself lives at `/stories` on a phone or a laptop. It names the newest
+ * telling in the house rather than one tied to this particular photograph (the
+ * block carries no photo id), and the shelf's `title`/`first_line` are printed
+ * on The Daily Burrow instead, where there is room for them.
  *
  * Every word here is 20 px or more and the seal is not a target, so it never
  * becomes a touch point smaller than the card it sits in (AGENTS.md §3).

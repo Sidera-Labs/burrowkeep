@@ -237,20 +237,26 @@ describe('owlery voice controls', () => {
     expect(html).toContain('<button class="ow-voice-remove" type="button" disabled="">✕ Remove voice</button>');
   });
 
-  test('finish, discard, cap, and remove share stopRecording without touching letter content', () => {
+  test('finish, discard, cap, and remove share one stop path without touching letter content', () => {
+    // Phase 3 moved the recorder into client/src/voice-recorder.ts + the shared
+    // hook; the screen's own job is to route every one of its four gestures to
+    // that one stop, and to leave the letter's ink alone while it does.
     const source = readFileSync('client/src/screens/Owlery.tsx', 'utf8');
-    const stopStart = source.indexOf('  function stopRecording(discard: boolean) {');
-    const stopEnd = source.indexOf('\n  async function startRecording()', stopStart);
-    const stopBody = source.slice(stopStart, stopEnd);
-
-    expect(stopStart).toBeGreaterThanOrEqual(0);
-    expect(stopEnd).toBeGreaterThan(stopStart);
-    expect(source).toContain('onClick={() => stopRecording(false)}');
-    expect(source).toContain('onClick={() => stopRecording(true)}');
-    expect(source).toContain('onRemove={() => stopRecording(true)}');
-    expect(source).toContain('setTimeout(() => stopRecording(false), 60_000)');
-    expect(source).toContain("recording ? 'Finish your recording first'");
-    expect(source.match(/sessionRef\.current/g)).toHaveLength(8);
+    expect(source).toContain('useVoiceNote({');
+    expect(source).toContain('maxSeconds: 60');
+    expect(source).toContain('void recorder.stop()');
+    expect(source).toContain('void recorder.discard()');
+    expect(source).toContain('recorder.state === \'recording\'');
+    // The letter's own content is never in the stop path.
+    const hook = readFileSync('client/src/voice-recorder.ts', 'utf8');
+    expect(hook).not.toContain('setStrokes');
+    expect(hook).not.toContain('setStamps');
+    // The screen no longer holds a recorder of its own: no session refs, and the
+    // hook call itself only names its ceiling and its two messages.
+    expect(source.match(/sessionRef\.current/g)).toBeNull();
+    const callStart = source.indexOf('const recorder = useVoiceNote({');
+    const voiceBlock = source.slice(callStart, source.indexOf('});', callStart) + 3);
+    expect(voiceBlock).toContain('maxSeconds: 60');
     for (const contentSetter of [
       'setAudience',
       'setTextBoxes',
@@ -259,7 +265,7 @@ describe('owlery voice controls', () => {
       'setStamps',
       'setCarriedStamp',
     ]) {
-      expect(stopBody).not.toContain(contentSetter);
+      expect(voiceBlock).not.toContain(contentSetter);
     }
   });
 });

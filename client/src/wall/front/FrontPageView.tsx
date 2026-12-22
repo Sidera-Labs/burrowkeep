@@ -348,18 +348,21 @@ export function FrontPageView({ panel, now, lost, lead, timers, leaving = false,
             <div className="wall-front-col" data-front-col="side">
               {told.length ? (
                 <div className="wall-front-item" data-front-item="stories">
-                  <div className="wall-front-kick">Told this week</div>
-                  <ul className="wall-front-told">
-                    {told.map((story) => (
-                      <li key={story.id}>
-                        <span className="wall-front-told-title">{story.title}</span>
-                        <span className="wall-front-told-by">
-                          {story.teller_name}
-                          {story.era_label ? ` · ${story.era_label}` : ''}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
+                  {/* ONE row, held to a single line (phase 1-4 audit: the column
+                      is a fixed 526px box with overflow:clip, so a list of three
+                      pushed the family's note clean off the stage). The count of
+                      what did not fit is said out loud, never silently dropped. */}
+                  <div className="wall-front-told">
+                    <span className="wall-front-kick">Told this week</span>
+                    <span className="wall-front-told-title">{told[0]!.title}</span>
+                    <span className="wall-front-told-by">
+                      {told[0]!.teller_name}
+                      {told[0]!.era_label ? ` · ${told[0]!.era_label}` : ' · no date written down'}
+                    </span>
+                    {told.length > 1 ? (
+                      <span className="wall-front-told-more">{`+${told.length - 1} more`}</span>
+                    ) : null}
+                  </div>
                 </div>
               ) : null}
               {dish ? (

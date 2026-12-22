@@ -85,8 +85,20 @@ beforeAll(() => {
   tmp = mkdtempSync(join(tmpdir(), 'burrow-perch-test-'));
 });
 
-afterAll(() => {
-  rmSync(tmp, { recursive: true, force: true });
+afterAll(async () => {
+  // Windows refuses to unlink a file a handle still holds; retry rather than
+  // fail a suite whose assertions passed.
+  for (let attempt = 0; attempt < 6; attempt++) {
+    try {
+      rmSync(tmp, { recursive: true, force: true });
+      return;
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code !== 'EBUSY' && code !== 'EPERM' && code !== 'ENOTEMPTY') throw error;
+      if (attempt === 5) return;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+  }
 });
 
 describe('the Perch watermark and routes', () => {
@@ -345,6 +357,8 @@ describe('the Perch letter half and schema', () => {
       'pensieve_cache',
       'pensieve_faces',
       'pensieve_front',
+      // Phase 5: hearts are durable per-person state, like the mapping.
+      'pensieve_hearts',
       'pensieve_people',
       'pensieve_sync',
       'review_state',
@@ -371,6 +385,9 @@ describe('the Perch letter half and schema', () => {
       'scriptorium_undo_state',
       'scriptorium_verses',
       'sessions',
+      // Phase 2's shelf: one durable table, and the per-person state beside it.
+      'stories_items',
+      'stories_listened',
       'tasks_events',
       'tasks_koin',
       'tasks_koin_items',

@@ -180,4 +180,44 @@ describe('wall photo · a story told about it', () => {
     expect(css).toMatch(/\.wall-story-seal\s*\{[^}]*position:\s*absolute/s);
     expect(css).toMatch(/\.wall-story-seal\s*\{[^}]*pointer-events:\s*none/s);
   });
+
+  test('the geometry the caption needs: the seal cannot grow into it', () => {
+    const css = readFileSync(new URL('../client/src/wall/home/story-seal.css', import.meta.url), 'utf8');
+    // The card is 380px tall and its caption band is the bottom 74px (wall.css:
+    // .wall-pic is inset 14px 14px 74px). The seal's BOTTOM edge sits 96px above
+    // the card's foot — clear of the band by 22px — and its height is fixed at
+    // padding (12) + keyline (4) + one 24px line, so a longer name ellipsises
+    // rather than wrapping into the caption.
+    const bottom = Number(/\.wall-story-seal\s*\{[^}]*bottom:\s*(\d+)px/s.exec(css)![1]);
+    expect(bottom).toBe(96);
+    const line = Number(/\.wall-story-words\s*\{[^}]*height:\s*(\d+)px/s.exec(css)![1]);
+    expect(line).toBe(24);
+    const height = line + 12 + 4;
+    const band = 74;
+    // Clear of the caption band, and still inside the photo's box (which starts
+    // 14px below the card's top, i.e. 366px above its foot).
+    expect(bottom).toBeGreaterThanOrEqual(band + 20);
+    expect(bottom + height).toBeLessThanOrEqual(366);
+  });
+
+  test('the seal carries no control of its own, and its plate is opaque over the photo', () => {
+    const html = renderToStaticMarkup(createElement(PhotoCard, {
+      block: BLOCK, index: 0, story: STORY, onOpen: () => undefined,
+    }));
+    // A tap on the seal belongs to the card, never to a new target.
+    const seal = html.slice(html.indexOf('data-wall-story'));
+    expect(seal).not.toMatch(/<button|<a\s|tabindex/i);
+
+    const css = readFileSync(new URL('../client/src/wall/home/story-seal.css', import.meta.url), 'utf8');
+    // A scrim over an arbitrary photo cannot promise contrast (a phase 1-4 audit
+    // measured ~1.5:1 on a pale picture); the plate is a surface.
+    expect(css).toMatch(/\.wall-story-seal\s*\{[^}]*background:\s*var\(--surface\)/s);
+    expect(css).not.toMatch(/--gold-bright/);
+    expect(css).not.toMatch(/--wall-shade-2/);
+  });
+
+  test('the note place drops the orb so an ordinary name is not cut', () => {
+    const css = readFileSync(new URL('../client/src/wall/home/story-seal.css', import.meta.url), 'utf8');
+    expect(css).toMatch(/\.wall\[data-places~="note"\]\s+\.wall-story-orb\s*\{\s*display:\s*none/s);
+  });
 });
