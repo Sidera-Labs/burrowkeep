@@ -230,6 +230,9 @@ export function FrontPageView({ panel, now, lost, lead, timers, leaving = false,
   const dish = dinnerOn(blocks?.grocery?.dinner, day);
   const countdown = comingCountdowns(blocks?.calendar?.countdowns, day)[0] ?? null;
   const strokes = readNote(blocks?.owlery?.note)?.strokes ?? [];
+  // The family's own words, newest first (merge plan phase 4). An empty week
+  // leaves the column exactly as it was.
+  const told = blocks?.stories?.week ?? [];
   const board = blocks?.tasks;
   const rings = board ? taskRings(board) : [];
   const headline = (
@@ -343,6 +346,22 @@ export function FrontPageView({ panel, now, lost, lead, timers, leaving = false,
             </div>
 
             <div className="wall-front-col" data-front-col="side">
+              {told.length ? (
+                <div className="wall-front-item" data-front-item="stories">
+                  <div className="wall-front-kick">Told this week</div>
+                  <ul className="wall-front-told">
+                    {told.map((story) => (
+                      <li key={story.id}>
+                        <span className="wall-front-told-title">{story.title}</span>
+                        <span className="wall-front-told-by">
+                          {story.teller_name}
+                          {story.era_label ? ` · ${story.era_label}` : ''}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
               {dish ? (
                 <div className="wall-front-item" data-front-item="dinner">
                   <div className="wall-front-kick"><KitPicture place="mark" name="dinner" on="card" size={34} kit={kit} />Tonight’s supper</div>
@@ -361,7 +380,7 @@ export function FrontPageView({ panel, now, lost, lead, timers, leaving = false,
                   <div className="wall-front-notice" role="img" aria-label="The family’s note"><i className="wall-front-pin" /><NoteSheet strokes={strokes} className="wall-front-ink" /></div>
                 </div>
               ) : null}
-              {!dish && !countdown && !strokes.length ? (
+              {!dish && !countdown && !strokes.length && !told.length ? (
                 <div className="wall-front-item" data-front-item="quiet">
                   <div className="wall-front-kick">At home</div>
                   <div className="wall-front-sub">No supper, countdown or note on the board yet</div>

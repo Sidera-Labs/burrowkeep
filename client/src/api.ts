@@ -1765,6 +1765,16 @@ export type Story = {
   listened: boolean;
 };
 export type StoriesShelf = { stories: Story[] };
+/** One story as the wall reads it: no per-person state, no ids to fetch. */
+export type WallStory = {
+  id: string;
+  title: string;
+  teller_name: string;
+  era_label: string | null;
+  seconds: number | null;
+  first_line: string;
+};
+export type StoriesPanelBlock = { story: WallStory | null; week: WallStory[] };
 export type CopyworkPassage = { reference: string; text: string };
 /**
  * THE DAILY BREAD — one reading for the whole house.
@@ -3777,6 +3787,12 @@ export const api = {
         telly?: TellyPanelBlock;
         typing?: TypingPanelBlock;
         pensieve?: PensievePanelBlock;
+        /**
+         * The family's own words (merge plan phase 4): the newest telling for the
+         * photo card's seal, and what was told this week for The Daily Burrow.
+         * Identity-free by design — the wall has no person.
+         */
+        stories?: StoriesPanelBlock;
       };
     }>('/api/panel'),
   copyworkAssignments: (user?: string) =>

@@ -44,6 +44,9 @@ export const WALL_BLOCK_PLACES: Record<string, readonly WallView[]> = {
   tasks: ['home', 'family'],
   scriptorium: ['home', 'family'],
   map: ['home', 'house'],
+  // A story rides the photo card on the home board, and The Daily Burrow prints
+  // what was told this week (merge plan phase 4): no new card, no new door.
+  stories: ['home'],
 };
 
 /** Pat, as the page sees her. */

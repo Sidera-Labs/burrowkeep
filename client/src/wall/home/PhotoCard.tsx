@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import type { PensievePanelBlock } from '../../api.ts';
+import type { PensievePanelBlock, WallStory } from '../../api.ts';
+import './story-seal.css';
 import { NO_PHOTO_FAILURES, photoCard, photoShows, PHOTO_RETRY_MS, stillWaiting, withFailure, type PhotoFailures, type PhotoView } from './photo.ts';
 
 /**
@@ -12,11 +13,17 @@ import { NO_PHOTO_FAILURES, photoCard, photoShows, PHOTO_RETRY_MS, stillWaiting,
  * memories viewer on that photo (run ISA burrow-wall-memories, ISC-1). The
  * fallback is not a control and opens nothing (ISC-4).
  */
-export function PhotoCard({ block, index, onOpen }: {
+export function PhotoCard({ block, index, onOpen, story }: {
   block: PensievePanelBlock | null | undefined;
   index: number;
   /** Open the memories viewer on the photo at this address. */
   onOpen?: (src: string) => void;
+  /**
+   * The newest story told about a photograph (merge plan phase 4). The card
+   * keeps its geometry either way: the seal is drawn inside the caption's box,
+   * so a day with no story draws exactly what it drew before.
+   */
+  story?: WallStory | null;
 }) {
   // Each failed photo with its own retry deadline (photo.ts): one failing never moves another's.
   const [failures, setFailures] = useState<PhotoFailures>(NO_PHOTO_FAILURES);
@@ -53,7 +60,29 @@ export function PhotoCard({ block, index, onOpen }: {
           <div className="wall-cap"><b>The Burrow</b><span>on this day</span></div>
         </>
       )}
+      {story ? <StorySeal story={story} /> : null}
     </section>
+  );
+}
+
+/**
+ * The seal: who told it, about when, and the first line — the wall's way in to
+ * the shelf. Read-only, so it carries no control of its own; a tap anywhere on
+ * the card still opens the photos from this day, which is where the telling
+ * lives (`/stories` on a phone or a laptop).
+ *
+ * Every word here is 20 px or more and the seal is not a target, so it never
+ * becomes a touch point smaller than the card it sits in (AGENTS.md §3).
+ */
+function StorySeal({ story }: { story: WallStory }) {
+  return (
+    <div className="wall-story-seal" data-wall-story="">
+      <span className="wall-story-orb" aria-hidden="true" />
+      <span className="wall-story-words">
+        <b>{story.teller_name}</b>
+        <span>{story.era_label ?? 'no date written down'}</span>
+      </span>
+    </div>
   );
 }
 

@@ -361,3 +361,54 @@ describe('a story that is heard', () => {
     expect(referenced).not.toContain('med_unused');
   });
 });
+
+describe('the wall block', () => {
+  test('the newest telling and the week, without a person anywhere in it', async () => {
+    const db = openDb(':memory:', allMigrations());
+    seedUsers(db);
+    const ruth = actor(userId('Alex'));
+    await call('POST', '/items', {
+      db, viewer: ruth, body: { title: 'Old tale', body_text: 'Long ago.', era: '1940s' },
+    });
+    const fresh = (await call('POST', '/items', {
+      db, viewer: ruth, body: { title: 'The farmhouse', body_text: 'No indoor plumbing until I was nine.', era: 'early 1960s' },
+    })) as { id: string };
+    // A telling older than the week is on the shelf but not on the wall's week.
+    db.query('UPDATE stories_items SET created_at = ? WHERE id = ?')
+      .run('2020-01-01T00:00:00.000Z', (await call('GET', '/shelf', { db, viewer: ruth }) as { stories: { id: string; title: string }[] })
+        .stories.find((s) => s.title === 'Old tale')!.id);
+
+    const block = stories.panel!({ db, userId: '', today: new Date('2026-09-03T12:00:00.000Z') }) as {
+      story: { title: string; teller_name: string; era_label: string | null; first_line: string } | null;
+      week: { title: string }[];
+    };
+    expect(block.story).toMatchObject({
+      title: 'The farmhouse', teller_name: 'Alex', era_label: 'Early 1960s',
+    });
+    expect(block.story!.first_line).toBe('No indoor plumbing until I was nine.');
+    expect(block.week.map((s) => s.title)).toEqual(['The farmhouse']);
+    expect(fresh.id).toBe(block.story!.title === 'The farmhouse' ? fresh.id : '');
+  });
+
+  test('an empty house says nothing rather than inventing a telling', () => {
+    const db = openDb(':memory:', allMigrations());
+    seedUsers(db);
+    const block = stories.panel!({ db, userId: '', today: new Date() }) as { story: null; week: unknown[] };
+    expect(block).toEqual({ story: null, week: [] });
+  });
+
+  test('the first line is cut at a word and never runs on', () => {
+    const db = openDb(':memory:', allMigrations());
+    seedUsers(db);
+    db.query(
+      `INSERT INTO stories_items (id, teller, title, body_text, created_at)
+       VALUES ('sto_long', ?, 't', ?, '2026-09-01T10:00:00.000Z')`,
+    ).run(userId('Alex'), 'The farmhouse had no indoor plumbing until I was nine and we carried every drop up from the well in winter.');
+    const block = stories.panel!({ db, userId: '', today: new Date('2026-09-02T12:00:00.000Z') }) as {
+      story: { first_line: string } | null;
+    };
+    expect(block.story!.first_line.length).toBeLessThanOrEqual(97);
+    expect(block.story!.first_line.endsWith('…')).toBe(true);
+    expect(block.story!.first_line).not.toMatch(/\s…$/);
+  });
+});

@@ -191,3 +191,44 @@
 /* the foot: a quiet hint, not a button */
 .wall-front-foot { flex: none; height: 40px; margin-top: 8px; display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; font-size: 22px; font-style: italic; color: var(--news-ink-2); white-space: nowrap; border-top: 1.5px solid var(--news-rule); padding-top: 6px; }
 .wall-front-mid { font-style: normal; letter-spacing: .24em; text-transform: uppercase; font-size: 20px; }
+
+/* Told this week (merge plan phase 4): the family's own words, in the side
+   column's own grammar — a kicker, then one line per telling. Every word is
+   20px or more; a look changes only the ink, never the measure. */
+.wall-front-told {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.wall-front-told li {
+  display: grid;
+  gap: 2px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--news-rule);
+}
+
+.wall-front-told li:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.wall-front-told-title {
+  font: 400 22px/1.15 var(--display);
+  color: var(--news-ink);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.wall-front-told-by {
+  font-size: 20px;
+  line-height: 1.2;
+  color: var(--news-ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

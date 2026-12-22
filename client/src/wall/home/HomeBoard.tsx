@@ -71,7 +71,7 @@ export function HomeBoard({
       <MusicCard map={blocks?.map} busy={music.busy} problem={music.problem} onMedia={music.onMedia} />
       <TasksCard board={blocks?.tasks} onRing={onRing} countdowns={blocks?.calendar?.countdowns} now={now} places={shown} />
       {shown.includes('note') ? <div className="wall-place" data-place="note"><NoteSlip note={blocks?.owlery?.note} onOpen={() => onNote?.()} /></div> : null}
-      <PhotoCard block={blocks?.pensieve} index={turn} onOpen={onMemories} />
+      <PhotoCard block={blocks?.pensieve} index={turn} onOpen={onMemories} story={blocks?.stories?.story} />
       <VerseCard verse={blocks?.scriptorium?.verse} bread={blocks?.devotions} />
       <Dock onDoor={onDoor} pat={pat} />
     </div>

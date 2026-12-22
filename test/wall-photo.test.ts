@@ -140,3 +140,44 @@ describe('wall photo · focus', () => {
     expect(css).toContain('.wall-photo .wall-photo-open:focus-visible { outline-offset: -10px; }');
   });
 });
+
+describe('wall photo · a story told about it', () => {
+  const STORY = {
+    id: 'sto_1', title: 'The farmhouse', teller_name: 'Grandma Ruth',
+    era_label: 'Early 1960s', seconds: 161, first_line: 'No indoor plumbing.',
+  };
+
+  test('the seal names who told it and about when, inside the card', () => {
+    const html = renderToStaticMarkup(createElement(PhotoCard, {
+      block: BLOCK, index: 0, story: STORY, onOpen: () => undefined,
+    }));
+    expect(html).toContain('data-wall-story');
+    expect(html).toContain('Grandma Ruth');
+    expect(html).toContain('Early 1960s');
+    // The photo is still the card's control; the seal never becomes one.
+    expect(html).toContain('data-photo-open');
+  });
+
+  test('a day with no story draws exactly the card it drew before', () => {
+    const without = renderToStaticMarkup(createElement(PhotoCard, { block: BLOCK, index: 0 }));
+    const withNull = renderToStaticMarkup(createElement(PhotoCard, { block: BLOCK, index: 0, story: null }));
+    expect(without).toBe(withNull);
+    expect(without).not.toContain('data-wall-story');
+  });
+
+  test('a story with no era says so, rather than inventing a year', () => {
+    const html = renderToStaticMarkup(createElement(PhotoCard, {
+      block: BLOCK, index: 0, story: { ...STORY, era_label: null },
+    }));
+    expect(html).toContain('no date written down');
+  });
+
+  test('the seal and its words hold the wall rule: 20px text, no colour-only meaning', () => {
+    const css = readFileSync(new URL('../client/src/wall/home/story-seal.css', import.meta.url), 'utf8');
+    expect(css).toMatch(/\.wall-story-words b\s*\{[^}]*font:[^}]*20px/s);
+    expect(css).toMatch(/\.wall-story-words span\s*\{[^}]*font-size:\s*20px/s);
+    // It is drawn inside the card, and a tap belongs to the card's control.
+    expect(css).toMatch(/\.wall-story-seal\s*\{[^}]*position:\s*absolute/s);
+    expect(css).toMatch(/\.wall-story-seal\s*\{[^}]*pointer-events:\s*none/s);
+  });
+});

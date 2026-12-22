@@ -12,6 +12,11 @@
  * every host a request actually went to, is `bun tools/wall/measure.ts` (the
  * measure tool lands with the wall's test tools, a later piece of this release).
  */
+import { sep } from 'node:path';
+
+/** Native path → the '/' form every assertion here is written in. */
+const posix = (path: string): string => path.split(sep).join('/');
+
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -123,13 +128,13 @@ describe('ISC-6 the wall\'s source names no outside host', () => {
       'sample.tsx: https://fonts.example.net/f.css',
     ]);
     // A value import is followed and a type-only one is not (oura.ts is reached only by `import type`).
-    const reached = reachable([ENTRY]);
+    const reached = reachable([ENTRY]).map(posix);
     expect(reached.some((f) => f.endsWith('client/src/api.ts')), 'Panel reaches the api client').toBe(true);
     expect(reached.some((f) => f.endsWith('server/modules/cycle/oura.ts')), 'a type-only import brings no code').toBe(false);
   });
 
   test('hosts: every file the wall page reaches names only its own origin and the loopback feed', () => {
-    const files = [...new Set([...reachable([ENTRY]), ...walk(WALL_DIR)])].filter((f) => /\.(tsx?|css)$/.test(f));
+    const files = [...new Set([...reachable([ENTRY]), ...walk(WALL_DIR)].map(posix))].filter((f) => /\.(tsx?|css)$/.test(f));
     expect(files.length, 'the wall source corpus is not empty').toBeGreaterThan(5);
     expect(files.some((f) => f.endsWith('contract.ts')), 'the contract is in the corpus').toBe(true);
     // The contract's own feed address is seen and allowed, so the scanner did read it.

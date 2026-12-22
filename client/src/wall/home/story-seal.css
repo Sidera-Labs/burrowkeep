@@ -1,0 +1,65 @@
+/* ============================================================
+   THE STORY SEAL — the photo card's foot on the kitchen wall.
+
+   A story told about a photograph (merge plan phase 4). It sits inside the
+   photo card's own box, so a day with no story leaves the card exactly as it
+   was: nothing moves, nothing is added to the stage's geometry.
+
+   Tokens only (design/tokens.css): the wall's gold foil and light text on the
+   ground. Read-only — the seal is not a control; the card's tap still opens the
+   photos. No word below 20px and no colour-only meaning (AGENTS.md §3).
+   ============================================================ */
+
+.wall-photo {
+  /* The seal is drawn inside the card's box, never past it. */
+  position: relative;
+  overflow: hidden;
+}
+
+.wall-story-seal {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 2px solid var(--gold);
+  border-radius: 8px;
+  background: linear-gradient(180deg, var(--wash), var(--wall-shade-2));
+  /* A tap belongs to the card's control, never to the seal. */
+  pointer-events: none;
+}
+
+.wall-story-orb {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 32%, var(--pat-orb-1), var(--pat-orb-2) 55%, var(--pat-orb-4));
+  box-shadow: 0 0 14px var(--pat-orb-halo);
+}
+
+.wall-story-words {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.wall-story-words b {
+  font: 400 20px var(--wall-serif);
+  color: var(--gold-bright, var(--wall-foil));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wall-story-words span {
+  font-size: 20px;
+  line-height: 1.1;
+  color: var(--on-bg);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

@@ -178,6 +178,69 @@ function hasStoriesTable(db: DB): boolean {
     .get() != null;
 }
 
+/** One story as the kitchen wall reads it: no per-person state, no ids to fetch. */
+export type WallStory = {
+  id: string;
+  title: string;
+  teller_name: string;
+  era_label: string | null;
+  seconds: number | null;
+  /** The first sentence or so, cut at a word: the seal is a teaser, not the telling. */
+  first_line: string;
+};
+
+const WALL_LINE_MAX = 96;
+const WALL_WEEK = 7;
+
+function firstLine(body: string): string {
+  const flat = body.replace(/\s+/g, ' ').trim();
+  if (flat.length <= WALL_LINE_MAX) return flat;
+  const cut = flat.slice(0, WALL_LINE_MAX);
+  const at = cut.lastIndexOf(' ');
+  return `${(at > 40 ? cut.slice(0, at) : cut).trimEnd()}…`;
+}
+
+function wallStory(row: StoryRow & { teller_name: string }): WallStory {
+  return {
+    id: row.id,
+    title: row.title,
+    teller_name: row.teller_name,
+    era_label: row.era_label,
+    seconds: row.seconds,
+    first_line: firstLine(row.body_text),
+  };
+}
+
+/**
+ * The wall's block: the newest story for the photo card's seal, and what was
+ * told in the last week for The Daily Burrow. Read-only and identity-free — the
+ * wall has no person — so nothing here is per-teller or per-listener state.
+ */
+function panel(ctx: ViewCtx) {
+  if (!hasStoriesTable(ctx.db)) return { story: null, week: [] as WallStory[] };
+  const newest = ctx.db
+    .query<StoryRow & { teller_name: string }, []>(
+      `SELECT s.*, u.name AS teller_name
+         FROM stories_items s JOIN users u ON u.id = s.teller
+        WHERE s.deleted_at IS NULL
+        ORDER BY s.created_at DESC, s.id LIMIT 1`,
+    )
+    .get();
+  const since = new Date(ctx.today.getTime() - WALL_WEEK * 24 * 60 * 60 * 1000).toISOString();
+  const week = ctx.db
+    .query<StoryRow & { teller_name: string }, [string]>(
+      `SELECT s.*, u.name AS teller_name
+         FROM stories_items s JOIN users u ON u.id = s.teller
+        WHERE s.deleted_at IS NULL AND s.created_at >= ?
+        ORDER BY s.created_at DESC, s.id LIMIT 3`,
+    )
+    .all(since);
+  return {
+    story: newest ? wallStory(newest) : null,
+    week: week.map(wallStory),
+  };
+}
+
 function widget(ctx: ViewCtx) {
   if (!hasStoriesTable(ctx.db)) return { stories: 0, latest: null };
   const count = ctx.db
@@ -519,6 +582,7 @@ export const stories: BurrowModule = {
     },
   ],
   widget,
+  panel,
   exportContent: exportStories,
   restore: restoreStories,
 };

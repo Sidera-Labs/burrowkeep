@@ -112,6 +112,14 @@ ago today" on 1 January. Here the label and the anchor year are separate
 columns, era-only rows are **excluded** from on-this-day, and the parser is
 pure (`shared/era.ts`, phase 1) so the export stays deterministic.
 
+**Phase 4 landed as built:** `panel()` in the stories module serves the newest
+telling plus the week (cut at a word, 96 characters); the photo card draws a
+seal inside its own box (`client/src/wall/home/story-seal.css`), so a day with
+no story renders byte-identically to the card that shipped; The Daily Burrow
+prints up to three tellings in its side column. The block is read-only and
+carries no person, and a tap on the seal belongs to the card's control, never
+to a new target.
+
 The wall mockup for phases 4 lives at
 [`wall-stories-mockup.html`](./wall-stories-mockup.html) — four 1920×1080 stages:
 the home board with the story seal on the photo card, the story layer it opens,
@@ -127,7 +135,7 @@ the Daily Burrow's "Told this week", and the composer with its era chips.
 | 3 ✅ | Voice notes: `stories/002_voice.sql`, a voice validator (1–300 s, audio, ≤5 MB), `referencedMedia()` entry, a **media-door gate** (`mayHearStory`), one shared `useVoiceNote` hook, playback on the shelf | `bun test test/stories.test.ts test/media-door.test.ts`, round trip with audio, `bun run build` |
 | — | **One recorder, resolved.** `client/src/voice-recorder.ts` holds the lifecycle machine (a take's generation, so a stale stop can never upload over the take that replaced it) and `useVoiceNote` is the only recorder in the app: the Owlery asks for `maxSeconds: 60`, a story for 300, and both share the microphone, MIME choice, upload and unmount cleanup. The Owlery's inline copy is gone; its unit tests followed the helpers to the new module.
 | — | **Landed in phase 2:** `server/modules/stories/{schema.sql,index.ts}`, `client/src/screens/{Stories.tsx,stories.css}`, `api.ts` types and calls, the `/stories` route in `App.tsx`, the door in `nav.ts` (Together), `stories:keeper` in `auth.ts` and its label in `admin.ts`, `test/stories.test.ts` (11 cases). Text and eras only; no voice, no wall surface yet. |
-| 4 | Wall: photo-card story strip + Daily Burrow headline, behind `READY` lanes | approved mockup, `test/wall-beats-places.test.ts`, 64 px / 20 px budget |
+| 4 ✅ | Wall: the story seal on the photo card, and "Told this week" on The Daily Burrow — read-only and identity-free, drawn only when a story exists | `bun test test/wall-photo.test.ts test/wall-front-page.test.tsx test/wall-beats-places.test.ts test/wall-network.test.ts` (geometry, no outside host, 20 px text) |
 | 5 | Hearts, Easier view, on-this-day for stories | axe sweep, restore drill |
 
 Every phase runs the repo's standing gates: `bunx tsc --noEmit`, `bun test`,
