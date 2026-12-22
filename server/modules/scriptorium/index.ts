@@ -411,6 +411,11 @@ export function maySeeCardMedia(db: DB, _actor: Actor, mediaId: string): boolean
     studySwitched(db) &&
     db.query('SELECT 1 FROM scriptorium_note_media WHERE media_id = ? LIMIT 1').get(mediaId) != null
   ) {
+    // A security review found this branch ignored the actor: `core:read` — which
+    // every guest holds — was the door's only scope, so any signed-in viewer who
+    // learned an id could fetch a card's art without a cards grant. The vote below
+    // stays a statement about references ("a card uses this id"); the DOOR now
+    // requires the module's own scope before it asks (MEDIA_GATES.scope).
     return true;
   }
   const rows = db

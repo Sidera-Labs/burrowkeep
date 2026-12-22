@@ -21,7 +21,21 @@ export function requestTimeoutSeconds(method: string, pathname: string, listener
   // The wall's music runs the same commands (run ISA burrow-wall-command-center F5), so it keeps the same allowance.
   if (method === 'POST' && ['play', 'control', 'group'].some(action => matchPath(`/api/m/music/${action}`, pathname) || matchPath(`/api/panel/m/music/${action}`, pathname))) return 30;
   // Pensieve's reads wait on the house Immich: a search, or an asset check and then its bytes.
-  if (method === 'GET' && (pathname.startsWith('/api/m/pensieve/') || pathname.startsWith('/api/panel/m/pensieve/'))) return PENSIEVE_QUIET_SECONDS;
+  // A prefix match here let any unauthenticated client claim the 30-second quiet
+  // allowance on arbitrary /api/m/pensieve/… subpaths before the router or the
+  // actor was resolved (a security review finding). The routes are matched now,
+  // as the study branch below already does.
+  if (method === 'GET' && (
+    matchPath('/api/m/pensieve/search', pathname)
+    || matchPath('/api/m/pensieve/asset/:id/preview', pathname)
+    || matchPath('/api/m/pensieve/asset/:id/thumb', pathname)
+    || matchPath('/api/m/pensieve/asset/:id/video', pathname)
+    || matchPath('/api/m/pensieve/today/:year', pathname)
+    || matchPath('/api/m/pensieve/year/:year', pathname)
+    || matchPath('/api/panel/m/pensieve/asset/:id/preview', pathname)
+    || matchPath('/api/panel/m/pensieve/asset/:id/thumb', pathname)
+    || matchPath('/api/panel/m/pensieve/today/:year', pathname)
+  )) return PENSIEVE_QUIET_SECONDS;
   // The Remembrall's Add a verse Save, and a parent's Draft again, wait on the question writer for a
   // verse's meaning questions (study/meaning.ts) after the verse is saved.
   if (method === 'POST' && pathname.startsWith('/api/m/scriptorium/study/')) {

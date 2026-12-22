@@ -1,5 +1,5 @@
 import type { Actor } from './auth.ts';
-import { actorRef } from './actor.ts';
+import { actorPerson, actorRef } from './actor.ts';
 import { audit } from './audit.ts';
 import type { DB } from './db.ts';
 import { classifyMedia } from './media.ts';
@@ -321,17 +321,40 @@ function imageCap(db: DB): number {
   return Number.isFinite(cap) && cap >= 0 ? Math.floor(cap) : 20;
 }
 
+/**
+ * The audit refs a person's tokens write under (`agent:<id>`), so a daily tally
+ * can count everything one person spent however they spent it.
+ */
+function agentRefsForPerson(db: DB, person: string): string[] {
+  // guests: filtered by helper: the person is the caller's own id, and a token row
+  // carries no other person's name.
+  return db
+    .query<{ id: string }, [string]>('SELECT id FROM agent_tokens WHERE user_id = ?')
+    .all(person)
+    .map(({ id }) => `agent:${id}`);
+}
+
 export function aiImageUsage(
   db: DB,
   actor: Actor,
   at = new Date(),
 ): { spent: number; cap: number; remaining: number } {
   const today = dayKey(at);
+  // The cap is the HOUSEHOLD's, and the tally is the person's: a bound agent token
+  // used to key on `agent:<id>`, so every token carried its own full daily budget
+  // and an agent's spend was invisible to the Keeper's own figures (a security
+  // review finding). A person's tokens, and the person themselves, now share one
+  // count; a token acting for nobody counts alone.
+  const person = actorPerson(actor);
+  const refs = person
+    ? [...new Set([`user:${person}`, ...agentRefsForPerson(db, person)])]
+    : [actorRef(actor)];
+  const marks = refs.map(() => '?').join(', ');
   const spent = db
-    .query<{ at: string }, [string]>(
-      "SELECT at FROM audit_log WHERE actor = ? AND action = 'ai.image.ok'",
+    .query<{ at: string }, string[]>(
+      `SELECT at FROM audit_log WHERE actor IN (${marks}) AND action = 'ai.image.ok'`,
     )
-    .all(actorRef(actor))
+    .all(...refs)
     .filter((row) => dayKey(row.at) === today).length;
   const cap = imageCap(db);
   return { spent, cap, remaining: Math.max(0, cap - spent) };

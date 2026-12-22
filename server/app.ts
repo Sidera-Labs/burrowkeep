@@ -55,10 +55,15 @@ import { isDemoMode, isMapDemo, withRequestDemoMode } from './demo/index.ts';
  */
 export const MEDIA_GATES: {
   module: string;
+  /** The module's own read scope; without it the door does not even ask. */
+  scope?: string;
   may: (db: DB, actor: Actor, mediaId: string) => boolean | null;
 }[] = [
   { module: 'owlery', may: mayHearVoice },
-  { module: 'scriptorium', may: maySeeCardMedia },
+  // A card's art is the Remembrall's content: `core:read` alone (which every
+  // guest holds) is not enough to reach it, so the door requires the module's own
+  // scope before the vote counts (a security review finding).
+  { module: 'scriptorium', scope: 'scriptorium:read', may: maySeeCardMedia },
   { module: 'stories', may: mayHearStory },
 ];
 import { namePeople } from './lib/guests.ts';
@@ -572,6 +577,9 @@ async function api(db: DB, req: Request, url: URL, ip: string, secure: boolean):
     const verdicts = MEDIA_GATES.filter((gate) =>
       MODULES.some(({ id }) => id === gate.module),
     )
+      .filter((gate) => !gate.scope
+        || actor.scopes.includes('*')
+        || actor.scopes.includes(gate.scope))
       .map((gate) => gate.may(db, actor, row.id))
       .filter((verdict): verdict is boolean => verdict !== null);
     if (verdicts.length > 0 && !verdicts.every(Boolean)) {
@@ -593,7 +601,11 @@ async function api(db: DB, req: Request, url: URL, ip: string, secure: boolean):
   if (path === '/api/audit' && req.method === 'GET') {
     requireScope(actor, 'core:read');
     if (!isAdmin(actor)) throw forbidden('the log is for grown-ups');
-    return json(recentAudit(db, Number(url.searchParams.get('limit') ?? 100)));
+    // A security review found this value unvalidated: `?limit=NaN` or a huge
+    // number went straight into LIMIT. Clamp to what the log screen draws.
+    const asked = Number(url.searchParams.get('limit') ?? 100);
+    const limit = Number.isFinite(asked) ? Math.min(Math.max(Math.trunc(asked), 1), 500) : 100;
+    return json(recentAudit(db, limit));
   }
 
   // ── core administration, before modules and behind one grown-up gate ──

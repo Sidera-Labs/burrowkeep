@@ -469,12 +469,17 @@ export function sendLetter(
     }
     if (input.voice_seconds > 60) throw badRequest('voice can be at most 60 seconds');
     const media = db
-      .query<{ kind: string; bytes: number }, [string]>(
-        'SELECT kind, bytes FROM media WHERE id = ?',
+      .query<{ kind: string; bytes: number; uploaded_by: string }, [string]>(
+        'SELECT kind, bytes, uploaded_by FROM media WHERE id = ?',
       )
       .get(input.voice_media_id);
     if (!media || media.kind !== 'audio') throw badRequest('the voice must be an audio file');
     if (media.bytes > MAX_VOICE_BYTES) throw badRequest('the voice is too large');
+    // A security review found that any existing audio id was accepted, and the
+    // media door then grants the letter's sender a claim on it — so a writer could
+    // mint a claim over a recording they never made. A letter's voice is the
+    // sender's own upload, or someone the Keeper is acting for.
+    if (media.uploaded_by !== sender) throw badRequest('that recording is not yours to send');
     voiceMediaId = input.voice_media_id;
     voiceSeconds = input.voice_seconds;
   }
