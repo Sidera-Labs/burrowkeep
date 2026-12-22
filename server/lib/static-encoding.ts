@@ -171,7 +171,12 @@ export async function encodeStatic(req: Request, res: Response): Promise<Respons
   const accepted = req.headers.has('range') ? [] : acceptedCodings(req.headers.get('accept-encoding'));
   if (accepted.length === 0) return res;
   const plain = new Uint8Array(await res.arrayBuffer());
-  const chosen = await choose(new URL(req.url).pathname, plain, accepted);
+  // The cache key is the file, not the spelling of the address: `//assets/x` and
+  // `/assets/x` reach the same bytes through `path.join`, so keying on the raw
+  // pathname let an unauthenticated caller start a fresh brotli-at-max-quality
+  // job per spelling and evict the real entries (a security review finding).
+  const key = new URL(req.url).pathname.replace(/\/{2,}/g, '/');
+  const chosen = await choose(key, plain, accepted);
   const headers = new Headers(res.headers);
   if (!chosen) return new Response(plain, { status: res.status, headers });
   headers.set('content-encoding', chosen.coding);

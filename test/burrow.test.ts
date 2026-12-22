@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { removeScratch } from './lib/scratch.ts';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApp } from '../server/app.ts';
@@ -231,7 +232,7 @@ beforeAll(() => {
   tmp = mkdtempSync(join(tmpdir(), 'burrow-test-'));
 });
 afterAll(() => {
-  rmSync(tmp, { recursive: true, force: true });
+  removeScratch(tmp);
 });
 
 // ── Identity ─────────────────────────────────────────────────────────────────
@@ -1350,7 +1351,8 @@ describe('authoring', () => {
   // in study/apkg.ts; its one caller is `readProgressFile` in study/import.ts, whose one caller is
   // the progress importer (study/progress.ts). The switch reaches neither.
   test('ISC-78 the switch reader reads no Anki scheduling history; only readApkgProgress does, for the progress importer alone', () => {
-    const server = [...new Bun.Glob('**/*.ts').scanSync({ cwd: join(ROOT, 'server') })];
+    // Bun.Glob yields the platform separator; the expected names below are '/'.
+    const server = [...new Bun.Glob('**/*.ts').scanSync({ cwd: join(ROOT, 'server') })].map((f) => f.split('\\').join('/'));
     expect(server.length).toBeGreaterThan(5);
     const read = (f: string) => readFileSync(join(ROOT, 'server', f), 'utf8');
     const naming = server.filter((f) => /apkg|anki2|collection\.anki/i.test(read(f))).sort();
@@ -1897,7 +1899,9 @@ describe('containment', () => {
     const out: { p: string; body: string }[] = [];
     for (const root of roots) {
       for (const rel of new Bun.Glob('**/*.{ts,tsx,css,sql}').scanSync({ cwd: join(ROOT, root) })) {
-        out.push({ p: `${root}/${rel}`, body: readFileSync(join(ROOT, root, rel), 'utf8') });
+        // The separator Bun.Glob yields is the platform's; every expectation in
+        // this block is written 'server/…', so normalise here.
+        out.push({ p: `${root}/${rel.split('\\').join('/')}`, body: readFileSync(join(ROOT, root, rel), 'utf8') });
       }
     }
     return out;

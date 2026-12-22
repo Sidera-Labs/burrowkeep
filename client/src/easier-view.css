@@ -36,7 +36,7 @@ html[data-easier-view="on"] {
 html[data-easier-view="on"] .app {
   /* Most of the portal's type is cut in px rather than rem, so the raised root
      above would move only what inherits it. The stage carries the same 19/16
-     factor as zoom, which takes every px size with it — type, keylines, glyphs,
+     ratio as zoom, which takes every px size with it — type, keylines, glyphs,
      padding — and lets the column reflow at the smaller layout width instead of
      cropping or scrolling sideways.
 

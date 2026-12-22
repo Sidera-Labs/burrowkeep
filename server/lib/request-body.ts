@@ -1,5 +1,12 @@
-import { badRequest } from './http.ts';
+import { HttpError, badRequest } from './http.ts';
 import { assertWellFormedJson } from './text.ts';
+
+/**
+ * The largest JSON body the server will parse. A family app's biggest honest
+ * request is a note or a story, far inside this; the cap exists so a stranger
+ * cannot make the process buffer an arbitrary payload before authentication.
+ */
+const JSON_BODY_MAX = 256 * 1024;
 
 export type JsonBodyOptions = { optional?: boolean; invalidMessage?: string };
 export type BinaryBodyOptions = { format: 'binary'; bytes: number };
@@ -60,8 +67,15 @@ export async function readRequestBody(req: Request, options: JsonBodyOptions | B
   let parsed: unknown;
   try {
     const raw = await req.text();
+    // A security review found JSON and multipart bodies buffered with no
+    // application cap (the binary branch above enforces one), and `/api/session`
+    // parses before it checks any credential. One cap for every JSON body: a
+    // family app has no legitimate megabyte request, and a stranger should not be
+    // able to make the process hold one.
+    if (raw.length > JSON_BODY_MAX) throw badRequest('that request is too large');
     parsed = options.optional && !raw.trim() ? {} : JSON.parse(raw);
-  } catch {
+  } catch (error) {
+    if (error instanceof HttpError) throw error;
     throw badRequest(options.invalidMessage ?? 'expected a JSON body');
   }
   assertWellFormedJson(parsed);

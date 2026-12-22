@@ -21,7 +21,7 @@ import { koinRoutes, refuseAgentKoinArchive, refuseAgentKoinEdit, refuseAgentPin
 import { koinBoardOf, koinStory } from './koin-wall.ts';
 import { askForItem, parentAsks, wallShop } from './koin-shop.ts';
 import { earnsKoin } from './koin-pay.ts';
-import { inNets } from '../../lib/nets.ts';
+import { inNets, wallNets } from '../../lib/nets.ts';
 import { saveZoneSettings, startZoneClock, zoneAfterMark, zoneBriefly, zoneCaller, zoneControl, zoneGirlOpen, zoneNow, zoneSettings, zoneUnlock, zoneView, type ZoneAction, type ZoneCaller, type ZoneControlResponse, type ZoneGirlOpen } from './zone.ts';
 const ZONE_ACTIONS: readonly ZoneAction[] = ['start', 'stop', 'restart', 'extend'];
 
@@ -340,6 +340,12 @@ async function panelApi(ctx: PanelApiCtx): Promise<Response | null> {
   if (ctx.method === 'GET' && ctx.subPath === '/today')
     return json(board(ctx.db));
   if (ctx.method === 'POST' && ctx.subPath === '/open') {
+    // The wall's PIN door is login-free by design, but it is a WRITE: a security
+    // review found it reachable from anywhere the server answers, so a stranger
+    // could spend the 3-per-10-seconds budget against a four-digit PIN (about
+    // nine hours) or a published demo PIN, and a parent's PIN yields a parent
+    // wall session. It is now fenced like the rest of the kitchen's doors.
+    if (!inNets(ctx.ip, wallNets())) throw notFound();
     const b = objectBody(await ctx.body());
     const opened = await openWall(ctx.db, person(ctx.db, b.user_id), b.pin);
     audit(ctx.db, { kind: 'anon', scopes: [] }, 'tasks.wall.open', String(b.user_id), { state: opened.state });

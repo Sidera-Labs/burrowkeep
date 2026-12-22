@@ -39,6 +39,13 @@ const MAX_FAILS_PER_USER = 10;
 const MAX_FAILS_PER_IP = 20;
 
 /**
+ * A hash to verify against when the username is unknown, so a stranger's attempt
+ * costs the same time either way. Never matches: it is the hash of a random value
+ * nobody holds.
+ */
+const DUMMY_HASH = await Bun.password.hash(crypto.randomUUID(), 'bcrypt');
+
+/**
  * THE KEEPER-BY-PROXY SCOPES.
  *
  * A scope here lets an AGENT — and only an agent — pass ONE module's `admin`
@@ -648,7 +655,10 @@ function reserveAttempt(db: DB, user: User | null, ip: string): number {
       throw tooMany('too many tries from this device — wait a few minutes');
     }
     if (user && failuresSince(db, 'user_id', user.id) >= MAX_FAILS_PER_USER) {
-      throw tooMany(`too many tries — ${user.name} is locked out for a few minutes`);
+      // No name here: the message is read by whoever is guessing, and naming the
+      // person turns a 429 into "that username exists" (a security review
+      // finding). The same sentence serves a known and an unknown identity.
+      throw tooMany('too many tries — wait a few minutes');
     }
     return recordAttempt(db, user?.id ?? null, ip, false);
   })();
@@ -677,8 +687,11 @@ export async function login(
   const user = getUserByUsername(db, username);
   const attemptId = reserveAttempt(db, user, ip);
   // An unknown user consumes the shared address budget and cannot bypass IP
-  // throttling.
+  // throttling. It also spends the same time as a known one: skipping the hash
+  // here made "this username exists" measurable (a security review finding), so
+  // an anonymous dummy hash is verified and thrown away.
   if (!user) {
+    await Bun.password.verify(secret, DUMMY_HASH);
     throw unauthorized('that did not work');
   }
 
@@ -868,10 +881,22 @@ export function assertPassword(secret: unknown): asserts secret is string {
   if (typeof secret !== 'string' || secret.length < 8) {
     throw badRequest('a password needs at least 8 characters');
   }
+  // An unbounded password is a denial-of-service: bcrypt hashes only the first
+  // 72 bytes but the string still arrives, is parsed and is held. A security
+  // review found no upper bound and no maximum anywhere on this path.
+  if (secret.length > 256) throw badRequest('a password is at most 256 characters');
 }
 
 export async function setSecret(db: DB, userId: string, secret: string): Promise<void> {
   assertPassword(secret);
   const hash = await hashSecret(secret);
-  db.query('UPDATE users SET secret_hash = ? WHERE id = ?').run(hash, userId);
+  db.transaction(() => {
+    db.query('UPDATE users SET secret_hash = ? WHERE id = ?').run(hash, userId);
+    // A reset has to end the sessions the old password opened: otherwise a
+    // cookie taken before the reset keeps working for its full year, which makes
+    // "change the password" a comfort rather than a control (a security review
+    // finding). Disabling an account already drops its sessions; now so does
+    // re-keying it.
+    db.query('DELETE FROM sessions WHERE user_id = ?').run(userId);
+  }).immediate();
 }

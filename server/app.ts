@@ -34,7 +34,7 @@ import { mayHearVoice } from './modules/owlery/index.ts';
 import { mayHearStory } from './modules/stories/index.ts';
 import { maySeeCardMedia } from './modules/scriptorium/index.ts';
 import { readBranding } from './seed.ts';
-import { hasUntrustedProxyHeader, inNets } from './lib/nets.ts';
+import { hasUntrustedProxyHeader, inNets, wallNets } from './lib/nets.ts';
 import { houseTimeZone } from './modules/calendar/time.ts';
 import { isDemoMode, isMapDemo, withRequestDemoMode } from './demo/index.ts';
 
@@ -531,9 +531,14 @@ async function api(db: DB, req: Request, url: URL, ip: string, secure: boolean):
     // The family roster in the viewer's words: through the one name seam, so a
     // child's roster names Dad and Mom (Phase 48). The called word and the
     // pronoun stay server-side; the roster's shape is unchanged.
+    //
+    // A security review found the strip list too short: a guest (or a guest's
+    // token) received every member's login handle, birthday, blurb and whether
+    // the account has a password. The roster a phone draws needs an id, a name
+    // and a glyph; the rest is the Keeper's.
     return json(
       namePeople(db, listUsers(db).filter((user) => user.role !== 'guest'), actorPerson(actor))
-        .map(({ secret_hash: _drop, pronoun: _pronoun, called: _called, ...rest }) => rest),
+        .map(({ id, name, glyph, role }) => ({ id, name, glyph, role })),
     );
   }
 
@@ -699,6 +704,19 @@ export function staticFile(path: string, clientRoot = CLIENT_DIST, theme: () => 
       // The served document is stamped for the viewer her cookie names, so no
       // cache may hand one person's first paint to another.
       ...(ext === '.html' ? { vary: 'Cookie' } : {}),
+      // A security review found the document carried no framing or sniffing
+      // control. The bytes here are ours and inline script is not used (the app
+      // ships one bundled script), so the policy can be strict; `frame-ancestors
+      // 'none'` stops a page elsewhere in the LAN framing the wall or the portal
+      // and steering taps (clickjacking), which matters most for the wall's
+      // login-free controls.
+      'x-content-type-options': 'nosniff',
+      'x-frame-options': 'DENY',
+      'referrer-policy': 'same-origin',
+      'content-security-policy':
+        "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; "
+        + "style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; "
+        + "frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
     },
   });
 }

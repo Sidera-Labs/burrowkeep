@@ -10,6 +10,7 @@ import { badRequest, json, notFound } from '../../lib/http.ts';
 import { now, rid } from '../../lib/ids.ts';
 import { encodeMarker } from '../../lib/marker.ts';
 import { refusePatHouseToken } from '../../lib/pat.ts';
+import { inNets, wallNets } from '../../lib/nets.ts';
 import { completeFolder, exactKeys, fileText, folderEntries, markerRowsByLine, nonBlank, nonBlankTextOrNull, nullable, remapUser, validIso } from '../../lib/restore.ts';
 import type {
   BurrowModule,
@@ -231,6 +232,10 @@ async function panelApi(ctx: PanelApiCtx): Promise<Response | null> {
   }
 
   if (ctx.method === 'POST' && ctx.subPath === '/items') {
+    // A write from the login-free panel: fenced like the kitchen's other doors, or
+    // a stranger could add to the shared list with no session at all (a security
+    // review finding).
+    if (!inNets(ctx.ip, wallNets())) throw notFound('no such panel route');
     const body = await panelBody(ctx);
     const name = itemName(body.name);
     const normName = norm(name);

@@ -38,9 +38,15 @@ let tmp: string;
 
 beforeAll(() => {
   tmp = mkdtempSync(join(tmpdir(), 'burrow-grocery-panel-'));
+  // The panel's write route is fenced to the kitchen's networks (a security
+  // review finding: it was open to anyone the server answered). In tests the
+  // fence fails closed unless the nets are named, so this file names them and
+  // the requests come from loopback.
+  process.env.BURROW_WALL_NETS = '127.0.0.1';
 });
 
 afterAll(() => {
+  delete process.env.BURROW_WALL_NETS;
   removeScratch(tmp);
 });
 
@@ -49,7 +55,6 @@ function freshApp(): App {
   seedUsers(app.db);
   return app;
 }
-
 function request(
   app: App,
   path: string,
