@@ -574,13 +574,20 @@ async function api(db: DB, req: Request, url: URL, ip: string, secure: boolean):
     // Each module answers for its own references and nothing else; `null` is a
     // module abstaining, not a module voting to allow. A hash no module claims
     // keeps exactly the behaviour it has always had.
+    // A gate that names a module scope does not vanish when the actor lacks it —
+    // dropping it was itself a bypass: a missing verdict reads as "no one objects",
+    // so a guest holding only `core:read` was still served card art by id, the very
+    // actor the finding named. The gate still answers, and a `true` is downgraded to
+    // a refusal unless the actor holds the module's scope.
     const verdicts = MEDIA_GATES.filter((gate) =>
       MODULES.some(({ id }) => id === gate.module),
     )
-      .filter((gate) => !gate.scope
-        || actor.scopes.includes('*')
-        || actor.scopes.includes(gate.scope))
-      .map((gate) => gate.may(db, actor, row.id))
+      .map((gate) => {
+        const verdict = gate.may(db, actor, row.id);
+        if (verdict === null || !gate.scope) return verdict;
+        const holds = actor.scopes.includes('*') || actor.scopes.includes(gate.scope);
+        return verdict && holds;
+      })
       .filter((verdict): verdict is boolean => verdict !== null);
     if (verdicts.length > 0 && !verdicts.every(Boolean)) {
       throw forbidden('that recording belongs to someone else');
@@ -726,8 +733,13 @@ export function staticFile(path: string, clientRoot = CLIENT_DIST, theme: () => 
       'x-frame-options': 'DENY',
       'referrer-policy': 'same-origin',
       'content-security-policy':
+        // `connect-src` must reach the wall's own voice bridge: the kitchen panel opens
+        // a WebSocket to the machine hosting it (contract.ts). Without it the wall's
+        // voice feed and timer bridge die silently — a policy that breaks the product
+        // is not a control (a security review caught this).
         "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; "
-        + "style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; "
+        + "style-src 'self' 'unsafe-inline'; script-src 'self'; "
+        + "connect-src 'self' ws://127.0.0.1:* ws://localhost:* http://127.0.0.1:*; "
         + "frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
     },
   });

@@ -45,12 +45,18 @@ function call(
   });
 }
 
-function insertMedia(db: ReturnType<typeof openDb>, id: string, kind: 'audio' | 'image' = 'audio', bytes = 1_024): void {
+function insertMedia(
+  db: ReturnType<typeof openDb>,
+  id: string,
+  kind: 'audio' | 'image' = 'audio',
+  bytes = 1_024,
+  uploadedBy: string | null = null,
+): void {
   db.query(
     `INSERT INTO media (id, kind, mime, ext, bytes, original, uploaded_by, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, NULL, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(id, kind, kind === 'audio' ? 'audio/webm' : 'image/png',
-    kind === 'audio' ? 'webm' : 'png', bytes, `${id}.${kind}`, '2026-09-01T10:00:00.000Z');
+    kind === 'audio' ? 'webm' : 'png', bytes, `${id}.${kind}`, uploadedBy, '2026-09-01T10:00:00.000Z');
 }
 
 describe('stories module surface', () => {
@@ -385,7 +391,7 @@ describe('a story that is heard', () => {
     const db = openDb(':memory:', allMigrations());
     seedUsers(db);
     const ruth = actor(userId('Alex'));
-    insertMedia(db, 'med_voice_a', 'audio', 2_400_000);
+    insertMedia(db, 'med_voice_a', 'audio', 2_400_000, userId('Alex'));
 
     const created = (await call('POST', '/items', {
       db, viewer: ruth,
@@ -420,8 +426,8 @@ describe('a story that is heard', () => {
     const db = openDb(':memory:', allMigrations());
     seedUsers(db);
     const ruth = actor(userId('Alex'));
-    insertMedia(db, 'med_voice_c', 'audio');
-    insertMedia(db, 'med_voice_d', 'audio');
+    insertMedia(db, 'med_voice_c', 'audio', 1_024, userId('Alex'));
+    insertMedia(db, 'med_voice_d', 'audio', 1_024, userId('Alex'));
     const created = (await call('POST', '/items', {
       db, viewer: ruth,
       body: { title: 't', body_text: 'b', voice_media_id: 'med_voice_c', seconds: 42 },
@@ -451,7 +457,7 @@ describe('a story that is heard', () => {
     const db = openDb(':memory:', allMigrations());
     seedUsers(db);
     const ruth = actor(userId('Alex'));
-    insertMedia(db, 'med_voice_e', 'audio');
+    insertMedia(db, 'med_voice_e', 'audio', 1_024, userId('Alex'));
     await call('POST', '/items', {
       db, viewer: ruth,
       body: { title: 'Heard story', body_text: 'words', voice_media_id: 'med_voice_e', seconds: 95 },
@@ -490,7 +496,7 @@ describe('a story that is heard', () => {
     const db = openDb(':memory:', allMigrations());
     seedUsers(db);
     const ruth = actor(userId('Alex'));
-    insertMedia(db, 'med_voice_f', 'audio');
+    insertMedia(db, 'med_voice_f', 'audio', 1_024, userId('Alex'));
     insertMedia(db, 'med_unused', 'audio');
     await call('POST', '/items', {
       db, viewer: ruth, body: { title: 't', body_text: 'b', voice_media_id: 'med_voice_f', seconds: 12 },

@@ -694,6 +694,13 @@ export async function login(
     await Bun.password.verify(secret, DUMMY_HASH);
     throw unauthorized('that did not work');
   }
+  // A disabled account or one with no password set also returned before any hashing,
+  // which left those usernames measurable by their speed alone. They pay the same
+  // time and get the same answer.
+  if (user.disabled_at != null || user.secret_hash == null) {
+    await Bun.password.verify(secret, DUMMY_HASH);
+    throw unauthorized('that did not work');
+  }
 
   if (user.disabled_at) throw unauthorized('that did not work');
 

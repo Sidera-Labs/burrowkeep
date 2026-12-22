@@ -8,6 +8,39 @@ import { assertWellFormedJson } from './text.ts';
  */
 const JSON_BODY_MAX = 256 * 1024;
 
+/** The largest multipart upload the server will buffer (photos and voice notes). */
+const UPLOAD_BODY_MAX = 64 * 1024 * 1024;
+
+/**
+ * `req.formData()` with a ceiling. The declared length is checked by the caller;
+ * this measures what a chunked body actually delivers, so a sender who omits
+ * Content-Length cannot stream past the cap either.
+ */
+async function readFormWithin(req: Request, maxBytes: number): Promise<FormData> {
+  if (!req.body) throw badRequest('expected a multipart upload');
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let received = 0;
+  try {
+    for (;;) {
+      const next = await reader.read();
+      if (next.done) break;
+      received += next.value.byteLength;
+      if (received > maxBytes) throw badRequest('that upload is too large');
+      chunks.push(next.value);
+    }
+  } finally {
+    void reader.cancel().catch(() => {});
+    reader.releaseLock();
+  }
+  const body = new Uint8Array(received);
+  let at = 0;
+  for (const chunk of chunks) { body.set(chunk, at); at += chunk.byteLength; }
+  return new Response(body, {
+    headers: { 'content-type': req.headers.get('content-type') ?? '' },
+  }).formData();
+}
+
 export type JsonBodyOptions = { optional?: boolean; invalidMessage?: string };
 export type BinaryBodyOptions = { format: 'binary'; bytes: number };
 export type BoundedBinaryBodyOptions = { format: 'binary'; maxBytes: number };
@@ -56,13 +89,29 @@ export async function readRequestBody(req: Request, options: JsonBodyOptions | B
       if (!Number.isSafeInteger(bytes) || bytes < 0) throw badRequest('A whole, nonnegative byte cap is required.');
       return binaryChunks(req, bytes, 'bytes' in options);
     }
+    // The multipart branch buffered whatever arrived, with no application cap at all.
+    // A declared length over the limit is refused before the body is read; a chunked
+    // body is measured as it is consumed and refused the moment it passes.
+    const declared = Number(req.headers.get('content-length') ?? Number.NaN);
+    if (Number.isFinite(declared) && declared > UPLOAD_BODY_MAX) {
+      throw badRequest('that upload is too large');
+    }
     let form: FormData;
-    try { form = await req.formData(); }
-    catch { throw badRequest('expected a multipart upload'); }
+    try { form = await readFormWithin(req, UPLOAD_BODY_MAX); }
+    catch (error) {
+      if (error instanceof HttpError) throw error;
+      throw badRequest('expected a multipart upload');
+    }
     for (const [key, value] of form) {
       assertWellFormedJson([key, typeof value === 'string' ? value : value.name]);
     }
     return form;
+  }
+  // Refuse a declared oversize before the body is buffered: `req.text()` reads the
+  // whole thing first, so a length check afterwards bounds nothing.
+  const declared = Number(req.headers.get('content-length') ?? Number.NaN);
+  if (Number.isFinite(declared) && declared > JSON_BODY_MAX) {
+    throw badRequest('that request is too large');
   }
   let parsed: unknown;
   try {

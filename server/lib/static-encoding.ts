@@ -131,6 +131,22 @@ function keptFor(path: string, plain: Uint8Array): Kept {
  * waits for one, gzip when it is accepted (about 17 ms on zlib's threads for
  * the main script), so no request waits for brotli while gzip will do.
  */
+/**
+ * The one cache key for a static address: the path a browser's dot-segment and
+ * duplicate-slash rules actually resolve to, in lower case, because the deployed
+ * filesystems on Windows and macOS are case-insensitive and `path.join` agrees.
+ */
+export function fileKey(url: string): string {
+  const raw = new URL(url).pathname;
+  const out: string[] = [];
+  for (const part of raw.split('/')) {
+    if (part === '' || part === '.') continue;
+    if (part === '..') { out.pop(); continue; }
+    out.push(part);
+  }
+  return `/${out.join('/')}`.toLowerCase();
+}
+
 async function choose(path: string, plain: Uint8Array, accepted: Coding[]): Promise<{ coding: Coding; bytes: Bytes } | null> {
   const entry = keptFor(path, plain);
   const jobs = accepted.map((coding) => {
@@ -171,12 +187,13 @@ export async function encodeStatic(req: Request, res: Response): Promise<Respons
   const accepted = req.headers.has('range') ? [] : acceptedCodings(req.headers.get('accept-encoding'));
   if (accepted.length === 0) return res;
   const plain = new Uint8Array(await res.arrayBuffer());
-  // The cache key is the file, not the spelling of the address: `//assets/x` and
-  // `/assets/x` reach the same bytes through `path.join`, so keying on the raw
-  // pathname let an unauthenticated caller start a fresh brotli-at-max-quality
-  // job per spelling and evict the real entries (a security review finding).
-  const key = new URL(req.url).pathname.replace(/\/{2,}/g, '/');
-  const chosen = await choose(key, plain, accepted);
+  // The cache key is the FILE, not the spelling of the address. `//assets/x`,
+  // `/assets/./x` and `/assets/other/../x` all reach the same bytes through
+  // `path.join`, so keying on the raw pathname let an unauthenticated caller start a
+  // fresh brotli-at-max-quality job per spelling and evict the real entries (a
+  // security review finding — the first fix only collapsed duplicate slashes, which
+  // left the dot-segment spellings open).
+  const chosen = await choose(fileKey(req.url), plain, accepted);
   const headers = new Headers(res.headers);
   if (!chosen) return new Response(plain, { status: res.status, headers });
   headers.set('content-encoding', chosen.coding);

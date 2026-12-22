@@ -31,10 +31,14 @@ export function requestTimeoutSeconds(method: string, pathname: string, listener
     || matchPath('/api/m/pensieve/asset/:id/thumb', pathname)
     || matchPath('/api/m/pensieve/asset/:id/video', pathname)
     || matchPath('/api/m/pensieve/today/:year', pathname)
+    // The panel's own memories pages and a person's face are Immich waits too, and a
+    // route that does not exist has no business holding a slot (a security review
+    // found the list both short and wrong).
+    || matchPath('/api/panel/m/pensieve/memories/:year', pathname)
+    || matchPath('/api/m/pensieve/person/:id/face', pathname)
     || matchPath('/api/m/pensieve/year/:year', pathname)
     || matchPath('/api/panel/m/pensieve/asset/:id/preview', pathname)
     || matchPath('/api/panel/m/pensieve/asset/:id/thumb', pathname)
-    || matchPath('/api/panel/m/pensieve/today/:year', pathname)
   )) return PENSIEVE_QUIET_SECONDS;
   // The Remembrall's Add a verse Save, and a parent's Draft again, wait on the question writer for a
   // verse's meaning questions (study/meaning.ts) after the verse is saved.

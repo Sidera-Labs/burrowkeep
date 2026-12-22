@@ -145,7 +145,7 @@ function era(value: unknown): { label: string | null; year: number | null } {
  * kept identical here so a story's sound is held to the same bounds as a
  * letter's — both are a `media` row of kind `audio` under 5 MB.
  */
-function voice(db: DB, input: { voice_media_id?: unknown; seconds?: unknown }):
+function voice(db: DB, input: { voice_media_id?: unknown; seconds?: unknown }, teller: string):
   { voice_media_id: string | null; seconds: number | null } {
   const hasId = input.voice_media_id !== undefined && input.voice_media_id !== null;
   const hasSeconds = input.seconds !== undefined && input.seconds !== null;
@@ -160,10 +160,15 @@ function voice(db: DB, input: { voice_media_id?: unknown; seconds?: unknown }):
     throw badRequest(`a voice note is between 1 and ${VOICE_MAX_SECONDS} seconds`);
   }
   const media = db
-    .query<{ kind: string; bytes: number }, [string]>('SELECT kind, bytes FROM media WHERE id = ?')
+    .query<{ kind: string; bytes: number; uploaded_by: string }, [string]>(
+      'SELECT kind, bytes, uploaded_by FROM media WHERE id = ?',
+    )
     .get(input.voice_media_id);
   if (!media || media.kind !== 'audio') throw badRequest('the voice note must be a recording');
   if (media.bytes > MAX_VOICE_BYTES) throw badRequest('the voice note is too large');
+  // The same rule a letter's voice took from the security review: a story's sound is
+  // the teller's own recording, not any id they happen to know.
+  if (media.uploaded_by !== teller) throw badRequest('that recording is not yours to tell with');
   return { voice_media_id: input.voice_media_id, seconds };
 }
 
@@ -589,7 +594,7 @@ export const stories: BurrowModule = {
             return { era_label: when.label, era_year: when.year };
           })(),
           asset_id: assetId(body.asset_id),
-          ...voice(ctx.db, { voice_media_id: body.voice_media_id, seconds: body.seconds }),
+          ...voice(ctx.db, { voice_media_id: body.voice_media_id, seconds: body.seconds }, teller),
           created_at: now(),
           edited_at: null,
           deleted_at: null,
@@ -640,7 +645,7 @@ export const stories: BurrowModule = {
           // nulls takes it away; leaving both out keeps whatever she recorded.
           ...(body.voice_media_id === undefined && body.seconds === undefined
             ? { voice_media_id: existing.voice_media_id, seconds: existing.seconds }
-            : voice(ctx.db, { voice_media_id: body.voice_media_id, seconds: body.seconds })),
+            : voice(ctx.db, { voice_media_id: body.voice_media_id, seconds: body.seconds }, existing.teller)),
           edited_at: now(),
         };
         ctx.db.query(
