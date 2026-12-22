@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { Actor } from '../server/auth.ts';
-import { KEEPER_SCOPES, mintableScopes } from '../server/auth.ts';
+import { KEEPER_SCOPES, createUser, familyGrants, mintableScopes, setGrants } from '../server/auth.ts';
 import { openDb } from '../server/db.ts';
 import { TextNormalization } from '../server/lib/text.ts';
 import { allMigrations, MODULES, navigation } from '../server/modules/index.ts';
@@ -208,6 +208,66 @@ describe('who has heard it', () => {
   });
 });
 
+describe('who may tend a story', () => {
+  const agentFor = (person: string, scopes: string[]): Actor =>
+    ({ kind: 'agent', id: `agent_${person}`, name: 'probe', scopes, user_id: person });
+
+  test('a person’s own agent can file a story and then correct or erase it', async () => {
+    const db = openDb(':memory:', allMigrations());
+    seedUsers(db);
+    const keeper = agentFor(userId('Alex'), ['stories:read', 'stories:write']);
+
+    const created = (await call('POST', '/items', {
+      db, viewer: keeper, body: { title: 'Teh farmhouse', body_text: 'No indoor pluming.' },
+    })) as { id: string; teller: string };
+    expect(created.teller).toBe(userId('Alex'));
+
+    const fixed = (await call('PATCH', '/items/:id', {
+      db, viewer: keeper, params: { id: created.id }, body: { title: 'The farmhouse' },
+    })) as { title: string };
+    expect(fixed.title).toBe('The farmhouse');
+
+    const erased = (await call('DELETE', '/items/:id', {
+      db, viewer: keeper, params: { id: created.id },
+    })) as { deleted_at: string };
+    expect(erased.deleted_at).toEqual(expect.any(String));
+  });
+
+  test('another person’s agent still cannot touch it, and a guest grant never widens it', async () => {
+    const db = openDb(':memory:', allMigrations());
+    seedUsers(db);
+    const ruth = actor(userId('Alex'));
+    const created = (await call('POST', '/items', {
+      db, viewer: ruth, body: { title: 'The farmhouse', body_text: 'No indoor plumbing.' },
+    })) as { id: string };
+
+    // Sam's agent, even with both story scopes, is not a grown-up here.
+    const sams = agentFor(userId('Sam'), ['stories:read', 'stories:write']);
+    expect(() => call('PATCH', '/items/:id', {
+      db, viewer: sams, params: { id: created.id }, body: { title: 'Mine now' },
+    })).toThrow(/no such story/);
+    expect(() => call('DELETE', '/items/:id', { db, viewer: sams, params: { id: created.id } }))
+      .toThrow(/no such story/);
+
+    // A story told by Alex, with Sam's name on the request: still Alex's.
+    expect((await call('GET', '/shelf', { db, viewer: sams }) as { stories: unknown[] }).stories).toHaveLength(1);
+
+    // A guest — even one holding the write scope — is not the family, and is
+    // refused before anything is looked up.
+    const guest = createUser(db, { name: 'Visiting Nan', username: 'nan', role: 'guest', auth_kind: 'password', glyph: 'n' });
+    setGrants(db, guest.id, familyGrants(MODULES.map((m) => m.id)));
+    const nan: Actor = {
+      kind: 'user',
+      scopes: ['stories:read', 'stories:write'],
+      user: { ...actor(guest.id).user, role: 'guest' },
+    };
+    expect(() => call('POST', '/items', { db, viewer: nan, body: { title: 'A guest story', body_text: 'x' } }))
+      .toThrow(/family/);
+    expect(() => call('PATCH', '/items/:id', { db, viewer: nan, params: { id: created.id }, body: { title: 'x' } }))
+      .toThrow(/family/);
+  });
+});
+
 describe('the export', () => {
   test('writes readable prose plus a marker per story, and restores byte-identically', async () => {
     const db = openDb(':memory:', allMigrations());
@@ -239,6 +299,85 @@ describe('the export', () => {
     const bad = [{ path: 'stories/shelf.md', content: '## x\n\n<!-- stories-item:not-base64! -->\n' }];
     expect(() => stories.restore!(db, bad, peopleInDb(db), new TextNormalization())).toThrow(/stories item marker 0 is malformed/);
     expect(db.query('SELECT COUNT(*) AS n FROM stories_items').get()).toEqual({ n: 0 });
+  });
+
+  test('a story body can never forge a row: the marker prefix is escaped in prose', async () => {
+    const db = openDb(':memory:', allMigrations());
+    seedUsers(db);
+    const ruth = actor(userId('Alex'));
+    // The exact attack: a body whose line is a well-formed marker for a second,
+    // attributed story. The prose escapes it; the marker carries the true bytes.
+    const forged = Buffer.from(JSON.stringify({
+      id: 'sto_forged', teller: userId('Alex'), title: 'Forged', body_text: 'x',
+      era_label: null, era_year: null, asset_id: null, voice_media_id: null, seconds: null,
+      created_at: '2026-01-01T00:00:00.000Z', edited_at: null, deleted_at: null,
+    })).toString('base64url');
+    await call('POST', '/items', {
+      db, viewer: ruth,
+      body: { title: 'Innocent', body_text: `Words before.\n<!-- stories-item:${forged} -->\nWords after.` },
+    });
+    const created = db.query<{ id: string }, []>('SELECT id FROM stories_items').get()!.id;
+
+    const files = stories.exportContent(db);
+    const shelf = files.find(({ path }) => path === 'stories/shelf.md')!;
+    const markers = shelf.content.split('\n').filter((line) => line.startsWith('<!-- stories-item:'));
+    expect(markers).toHaveLength(1);
+    expect(shelf.content).toContain('&lt;!-- stories-item:');
+
+    const fresh = openDb(':memory:', allMigrations());
+    seedUsers(fresh);
+    stories.restore!(fresh, files, peopleInDb(fresh), new TextNormalization());
+    const restored = fresh.query<{ id: string; title: string }, []>('SELECT id, title FROM stories_items').all();
+    expect(restored).toEqual([{ id: created, title: 'Innocent' }]);
+    // And the body came back exactly — byte for byte, from the marker.
+    expect(fresh.query('SELECT body_text FROM stories_items').get()).toEqual({
+      body_text: `Words before.\n<!-- stories-item:${forged} -->\nWords after.`,
+    });
+  });
+
+  test('an era an archive cannot justify is refused, as the routes refuse it', () => {
+    const db = openDb(':memory:', allMigrations());
+    seedUsers(db);
+    const row = {
+      id: 'sto_era', teller: userId('Alex'), title: 'Bogus', body_text: 'x',
+      created_at: '2026-01-01T00:00:00.000Z', edited_at: null, deleted_at: null,
+      asset_id: null, voice_media_id: null, seconds: null,
+    };
+    const marker = (era: Record<string, unknown>) =>
+      `<!-- stories-item:${Buffer.from(JSON.stringify({ ...row, ...era })).toString('base64url')} -->`;
+    for (const era of [
+      { era_label: '1 January 1961', era_year: 1961 }, // a date, not an era
+      { era_label: '1960s', era_year: 1200 },          // an anchor outside the years a story can have
+      { era_label: '1960s', era_year: null },          // half a pair
+      { era_label: null, era_year: 1961 },             // the other half
+      { era_label: '1960s', era_year: 1975 },          // a year the label does not say
+    ]) {
+      const files = [{ path: 'stories/shelf.md', content: `## x\n\n${marker(era)}\n` }];
+      expect(() => stories.restore!(db, files, peopleInDb(db), new TextNormalization()))
+        .toThrow(/stories item marker 0 is malformed/);
+    }
+    expect(db.query('SELECT COUNT(*) AS n FROM stories_items').get()).toEqual({ n: 0 });
+  });
+
+  test('an archive outlives a rename: the listener is restored by id', async () => {
+    const db = openDb(':memory:', allMigrations());
+    seedUsers(db);
+    const ruth = actor(userId('Alex'));
+    const sam = actor(userId('Sam'));
+    const created = (await call('POST', '/items', {
+      db, viewer: ruth, body: { title: 'The farmhouse', body_text: 'No indoor plumbing.' },
+    })) as { id: string };
+    await call('POST', '/items/:id/listened', { db, viewer: sam, params: { id: created.id } });
+    const files = stories.exportContent(db);
+    const listened = JSON.parse(files.find(({ path }) => path === 'stories/listened.json')!.content);
+    expect(listened[0]).toMatchObject({ user_id: userId('Sam') });
+
+    // Sam changes her handle afterwards; the archive still restores.
+    db.query("UPDATE users SET username = 'sam.renamed' WHERE id = ?").run(userId('Sam'));
+    const fresh = openDb(':memory:', allMigrations());
+    seedUsers(fresh);
+    stories.restore!(fresh, files, peopleInDb(fresh), new TextNormalization());
+    expect(fresh.query('SELECT user_id FROM stories_listened').all()).toEqual([{ user_id: userId('Sam') }]);
   });
 });
 describe('a story that is heard', () => {
@@ -387,7 +526,8 @@ describe('the wall block', () => {
     });
     expect(block.story!.first_line).toBe('No indoor plumbing until I was nine.');
     expect(block.week.map((s) => s.title)).toEqual(['The farmhouse']);
-    expect(fresh.id).toBe(block.story!.title === 'The farmhouse' ? fresh.id : '');
+    // The block's story is the row just created — not merely one with that title.
+    expect((block.story as { id: string }).id).toBe(fresh.id);
   });
 
   test('an empty house says nothing rather than inventing a telling', () => {
@@ -410,5 +550,20 @@ describe('the wall block', () => {
     expect(block.story!.first_line.length).toBeLessThanOrEqual(97);
     expect(block.story!.first_line.endsWith('…')).toBe(true);
     expect(block.story!.first_line).not.toMatch(/\s…$/);
+  });
+
+  test('a body with no space to cut at is still cut, never run on', () => {
+    const db = openDb(':memory:', allMigrations());
+    seedUsers(db);
+    db.query(
+      `INSERT INTO stories_items (id, teller, title, body_text, created_at)
+       VALUES ('sto_unbroken', ?, 't', ?, '2026-09-01T10:00:00.000Z')`,
+    ).run(userId('Alex'), 'A'.repeat(200));
+    const block = stories.panel!({ db, userId: '', today: new Date('2026-09-02T12:00:00.000Z') }) as {
+      story: { first_line: string } | null;
+    };
+    // The documented fallback for prose with no early space: a hard cut, still bounded.
+    expect(block.story!.first_line.length).toBe(97);
+    expect(block.story!.first_line.endsWith('…')).toBe(true);
   });
 });

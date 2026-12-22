@@ -12,7 +12,7 @@ import {
   nonBlank, nonBlankTextOrNull, validIso,
 } from '../../lib/restore.ts';
 import type { BurrowModule, Ctx, ExportFile, RestorePeople, ViewCtx } from '../../module.ts';
-import { parseEra } from '../../../shared/era.ts';
+import { ERA_MAX_YEAR, ERA_MIN_YEAR, parseEra } from '../../../shared/era.ts';
 
 /**
  * STORIES — the family's own words about the photographs.
@@ -35,6 +35,8 @@ const VOICE_MAX_SECONDS = 300;
 const MAX_VOICE_BYTES = 5 * 1024 * 1024;
 const SHELF_FILE = 'stories/shelf.md';
 const LISTENED_FILE = 'stories/listened.json';
+/** The line prefix a restore claims, and the one prose may never begin with. */
+const MARKER_PREFIX = '<!-- stories-item:';
 
 export type StoryRow = {
   id: string;
@@ -78,9 +80,24 @@ function familyPerson(ctx: Ctx): string {
   return person;
 }
 
+/**
+ * Whether this actor may correct or erase `teller`'s story: the teller himself,
+ * or a grown-up.
+ *
+ * Agents resolve to the person they act for (actor.ts: every control a person
+ * can operate is operable through that person's own agent, with the same reach
+ * and no more) — so a Keeper's agent may fix the story it just filed, and a
+ * child's agent may not touch anyone else's.
+ */
 function isParent(ctx: Ctx, teller: string): boolean {
-  if (ctx.actor.kind !== 'user') return false;
-  return ctx.actor.user.role === 'admin' || ctx.actor.user.id === teller;
+  if (ctx.actor.kind === 'user') {
+    return ctx.actor.user.role === 'admin' || ctx.actor.user.id === teller;
+  }
+  if (ctx.actor.kind !== 'agent') return false;
+  if (ctx.actor.scopes.includes('*') || ctx.actor.scopes.includes('stories:keeper')) {
+    return true;
+  }
+  return ctx.actor.user_id === teller;
 }
 
 function objectValue(value: unknown, message: string): Record<string, unknown> {
@@ -171,18 +188,40 @@ function storyView(db: DB, row: StoryRow, viewer: string): StoryView {
   return { ...row, teller_name: teller?.name ?? row.teller, listened: heard != null };
 }
 
+/** The shelf is one screen, not the whole archive: it reads a bounded page. */
+const SHELF_PAGE = 200;
+
+/**
+ * The shelf, in ONE statement.
+ *
+ * The earlier shape ran two more queries per row — the teller's name and this
+ * viewer's listened row — so opening `/stories` cost 2N+2 statements and shipped
+ * every body on the shelf in one answer. A LEFT JOIN keeps the `teller_name ??
+ * teller` fallback the views already rely on (a person can be gone from `users`
+ * and the row still names them), and the page bound keeps a phone's first paint
+ * honest as the family keeps telling.
+ */
 function shelf(db: DB, viewer: string): StoryView[] {
   if (!hasStoriesTable(db)) return [];
-  const rows = db
-    .query<StoryRow, []>(
-      `SELECT id, teller, title, body_text, era_label, era_year, asset_id,
-              voice_media_id, seconds, created_at, edited_at, deleted_at
-         FROM stories_items
-        WHERE deleted_at IS NULL
-        ORDER BY COALESCE(era_year, 9999), created_at DESC, id`,
+  return db
+    .query<StoryView & { teller_name: string | null; heard: number | null }, [string, number]>(
+      `SELECT s.id, s.teller, s.title, s.body_text, s.era_label, s.era_year, s.asset_id,
+              s.voice_media_id, s.seconds, s.created_at, s.edited_at, s.deleted_at,
+              u.name AS teller_name,
+              l.story_id AS heard
+         FROM stories_items s
+         LEFT JOIN users u ON u.id = s.teller
+         LEFT JOIN stories_listened l ON l.story_id = s.id AND l.user_id = ?
+        WHERE s.deleted_at IS NULL
+        ORDER BY COALESCE(s.era_year, 9999), s.created_at DESC, s.id
+        LIMIT ?`,
     )
-    .all();
-  return rows.map((row) => storyView(db, row, viewer));
+    .all(viewer, SHELF_PAGE)
+    .map((row) => ({
+      ...row,
+      teller_name: row.teller_name ?? row.teller,
+      listened: row.heard != null,
+    }));
 }
 
 /** A module may be absent from an older database; every read stays quiet about that. */
@@ -277,6 +316,39 @@ function widget(ctx: ViewCtx) {
 }
 
 /**
+ * Prose never participates in the machine format.
+ *
+ * `shelf.md` carries its rows as `<!-- stories-item:… -->` markers that a
+ * restore claims by line. A story's body is free text, so a line of it could
+ * begin with that marker and either forge an attributed row on restore or make
+ * the whole archive unrestorable. The visible copy therefore escapes the
+ * prefix — `&lt;` renders as `<` in Markdown, so a person reading the file in
+ * 2036 sees exactly what was written — while the marker's JSON carries the true
+ * bytes, which is what a restore actually reads.
+ */
+function proseSafe(body: string): string {
+  return body
+    .split('\n')
+    .map((line) => (line.startsWith(MARKER_PREFIX) ? `&lt;${line.slice(1)}` : line))
+    .join('\n');
+}
+
+/**
+ * An era row: a label and its anchor year, or neither. Restore holds the same
+ * rules the routes do, because an archive must not be able to reintroduce the
+ * date-shaped era this module exists to prevent (`1 January 1961`) or pin a
+ * story to a year no story can have.
+ */
+function isEraRow(label: unknown, year: unknown): boolean {
+  if (label === null && year === null) return true;
+  if (typeof label !== 'string' || !nonBlank(label)) return false;
+  if (typeof year !== 'number' || !Number.isInteger(year)) return false;
+  if (year < ERA_MIN_YEAR || year > ERA_MAX_YEAR) return false;
+  const parsed = parseEra(label);
+  return parsed !== null && parsed.year === year;
+}
+
+/**
  * The export: shelf.md, prose a person can read in 2036 with one marker per
  * story that carries the exact row back, and listened.json for the per-person
  * state. Audio and photo bytes are never here — a photo is an Immich id and a
@@ -298,7 +370,6 @@ function exportStories(db: DB): ExportFile[] {
         ORDER BY l.story_id, l.listened_at, l.user_id`,
     )
     .all();
-
   const stories = rows
     .map((row) => {
       const when = row.era_label ? `${row.era_label} (${row.era_year ?? '—'})` : '—';
@@ -315,7 +386,7 @@ function exportStories(db: DB): ExportFile[] {
         `- Created: ${row.created_at}\n` +
         `- Edited: ${row.edited_at ?? '—'}\n` +
         `- Erased: ${deleted}\n\n` +
-        `${row.body_text}\n\n` +
+        `${proseSafe(row.body_text)}\n\n` +
         `<!-- stories-item:${encodeMarker({
           id: row.id, teller: row.teller, title: row.title, body_text: row.body_text,
           era_label: row.era_label, era_year: row.era_year, asset_id: row.asset_id,
@@ -335,7 +406,9 @@ function exportStories(db: DB): ExportFile[] {
 
   const listenedJson = `${JSON.stringify(
     heard.map((row) => ({
-      story_id: row.story_id, user: row.user, listened_at: row.listened_at,
+      // The durable key first: a username can be changed at the Keeper's Desk,
+      // and an archive written before a rename must still restore.
+      story_id: row.story_id, user_id: row.user_id, user: row.user, listened_at: row.listened_at,
     })),
     null,
     2,
@@ -377,8 +450,9 @@ function restoreStories(db: DB, files: readonly ExportFile[], people: RestorePeo
       const seconds = rowKeys === keysWithVoice ? row.seconds : null;
       if (!exactKeys(row, rowKeys)
         || !nonBlank(row.id) || !nonBlank(row.title) || !nonBlankTextOrNull(row.body_text)
-        || !nonBlankTextOrNull(row.era_label)
-        || !(row.era_year === null || (typeof row.era_year === 'number' && Number.isInteger(row.era_year)))
+        || (row.title as string).length > TITLE_MAX
+        || (row.body_text as string).length > BODY_MAX
+        || !isEraRow(row.era_label, row.era_year)
         || !nonBlankTextOrNull(row.asset_id)
         || !validIso(row.created_at)
         || !(row.edited_at === null || validIso(row.edited_at))
@@ -407,11 +481,18 @@ function restoreStories(db: DB, files: readonly ExportFile[], people: RestorePeo
     for (const [index, entry] of listened.entries()) {
       const row = objectValue(entry, `stories listened row ${index} is malformed`);
       const malformed = `stories listened row ${index} is malformed`;
-      if (!exactKeys(row, ['listened_at', 'story_id', 'user'])
-        || !nonBlank(row.story_id) || !validIso(row.listened_at)) {
+      // Two shapes, as with the story markers: before phase 5 this file named a
+      // listener by username only, and an archive must outlive a rename.
+      const withId = Object.hasOwn(row, 'user_id');
+      if (!exactKeys(row, withId ? ['listened_at', 'story_id', 'user', 'user_id'] : ['listened_at', 'story_id', 'user'])
+        || !nonBlank(row.story_id) || !validIso(row.listened_at)
+        || !nonBlank(row.user)
+        || (withId && !nonBlank(row.user_id))) {
         throw new Error(malformed);
       }
-      const person = people.byUsername(row.user);
+      const person = withId
+        ? (people.hasId(row.user_id) ? row.user_id : people.byUsername(row.user))
+        : people.byUsername(row.user);
       if (!person) throw new Error(malformed);
       db.query(
         'INSERT INTO stories_listened (story_id, user_id, listened_at) VALUES (?, ?, ?)',
@@ -452,6 +533,12 @@ export const stories: BurrowModule = {
     {
       name: 'stories/002_voice.sql',
       sql: readFileSync(join(import.meta.dir, '002_voice.sql'), 'utf8'),
+    },
+    {
+      // A phase-1-4 audit found both phase-1 indexes unread: the shelf sorts on
+      // COALESCE(era_year, 9999) and the wall's reads are by created_at.
+      name: 'stories/003_indexes.sql',
+      sql: readFileSync(join(import.meta.dir, '003_indexes.sql'), 'utf8'),
     },
   ],
   routes: [

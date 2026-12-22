@@ -91,8 +91,9 @@ export function parseEra(input: string): Era | null {
     return decadeEra(decade, qualifier);
   }
 
-  // A two-digit decade: "'70s", "70s", "70's".
-  const shortDecade = /^'?(\d{2})'?s$/.exec(text);
+  // A two-digit decade: "'70s", "70s", "70's". The seconds digit is always 0 —
+  // "45s" is not a decade, and guessing one for it writes a label nobody said.
+  const shortDecade = /^'?([1-9]0)'?s$/.exec(text);
   if (shortDecade) {
     const decade = resolveTwoDigit(Number(shortDecade[1]));
     if (decade < ERA_MIN_YEAR || decade > ERA_MAX_YEAR) return null;

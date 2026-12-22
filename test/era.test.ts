@@ -66,6 +66,18 @@ describe('refusals', () => {
     // @ts-expect-error the composer may hand anything to the parser
     expect(parseEra(null)).toBeNull();
   });
+
+  test('a two-digit form that is not a decade is refused, not rounded to one', () => {
+    // Found in a phase 1-4 audit: "45s" parsed as the label '1945s' on a 1950
+    // anchor, and "19s" as '2019s'. A decade ends in a zero; anything else is
+    // not a decade and must be asked again.
+    for (const input of ['45s', '19s', '99s', 'early 45s', 'mid-19s']) {
+      expect(parseEra(input), input).toBeNull();
+    }
+    // The real forms still parse.
+    expect(parseEra('90s')).toEqual({ label: '1990s', year: 1995, exact: false });
+    expect(parseEra("'10s")).toEqual({ label: '2010s', year: 2015, exact: false });
+  });
 });
 
 describe('the chips round-trip', () => {
