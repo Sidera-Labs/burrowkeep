@@ -907,6 +907,37 @@ export function restoreModuleFrom(db: DB, exportDir: string, id: string): void {
 }
 
 export type RestoreOptions = { allowPreAnkiExport?: boolean };
+
+/**
+ * The house's season, from `season.md`. Absent (an export from before the setting
+ * existed, or a house that never chose) leaves Everyday, which is what those installs
+ * had. A word this build does not know is written through untouched: `seasonChoice`
+ * degrades an unknown season to `auto` on read, so an older build can restore a newer
+ * archive without refusing the whole thing over one label.
+ */
+function restoreSeason(db: DB, exportDir: string): void {
+  const path = join(exportDir, 'season.md');
+  if (!existsSync(path)) return;
+  const text = readFileSync(path, 'utf8');
+  const marker = text.match(/<!--\s*season:\s*(\{[\s\S]*?\})\s*-->/);
+  if (!marker) throw new Error('season.md has no season marker');
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(marker[1]!);
+  } catch {
+    throw new Error('season.md: the season marker is not JSON');
+  }
+  const choice = (parsed as { choice?: unknown })?.choice;
+  if (typeof choice !== 'string' || !/^[a-z][a-z-]{0,31}$/.test(choice)) {
+    throw new Error('season.md: the season marker names no valid choice');
+  }
+  const setAt = (parsed as { set_at?: unknown })?.set_at;
+  db.query(
+    `INSERT INTO house_season (id, choice, set_at) VALUES (1, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET choice = excluded.choice, set_at = excluded.set_at`,
+  ).run(choice, typeof setAt === 'string' ? setAt : now());
+}
+
 export function restore(exportDir: string, targetDbPath: string, mediaDir?: string, migrations: Migration[] = allMigrations(), options: RestoreOptions = {}): Counts {
   // The ubuntu disaster-restore shell does not inherit burrow.service's env.
   // Presence is enough: never parse credentials or treat unreadable config as
@@ -980,6 +1011,8 @@ export function restore(exportDir: string, targetDbPath: string, mediaDir?: stri
     id: did('user', slugify(p.name)), name: p.name, originalName: p.originalName, username: p.username, role: p.role,
   })));
   for (const m of MODULES) m.restore?.(db, moduleFiles(exportDir, m.id), restoredPeople, normalization);
+
+  restoreSeason(db, exportDir);
 
   const counts = countOf(db);
   db.close();

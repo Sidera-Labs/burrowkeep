@@ -9,7 +9,10 @@ import { createAnswerOrder } from '../answer-order.ts';
 function seasonFromDocument(): SeasonPayload {
   if (typeof document === 'undefined') return BASE_SEASON;
   const theme = document.documentElement.dataset.theme;
-  return isSeasonTheme(theme) ? { name: 'christmas', theme } : BASE_SEASON;
+  // A season theme names itself. This said `name: 'christmas'` for every theme, which was
+  // right only while Christmas was the one season that could be stamped into the document;
+  // the strip would have been reported as Christmas until the payload corrected it.
+  return isSeasonTheme(theme) ? { name: theme, theme } : BASE_SEASON;
 }
 import { WALL_H, WALL_W, type WallDoor, type WallPanel, type WallView, type WallViewHostProps } from './contract.ts';
 import { HomeBoard } from './home/HomeBoard.tsx';

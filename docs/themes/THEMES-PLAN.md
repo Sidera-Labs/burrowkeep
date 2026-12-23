@@ -61,9 +61,11 @@ Plus:
 
 ### 2.2 Shared
 - `shared/christmas.ts` (the "kept minimal for the open-source starter" comment) defines these closed lists:
-  - `SEASON_NAMES = ['base','halloween','christmas']`, with `SEASON_THEMES` as an alias.
-  - `THEME_NAMES` = those three plus `christmas-evergreen` and `christmas-gingerbread`.
+  - `SEASON_NAMES = ['base','halloween','christmas','peanuts']`, with `SEASON_THEMES` as an alias.
+  - `THEME_NAMES` = those four plus `christmas-evergreen` and `christmas-gingerbread`.
   - `SEASON_CHOICES`, `LOOKS`, `BASE_SEASON`, `isSeasonTheme()`.
+  - **Since the season setting landed (§8), `SEASON_CHOICES` is enforced on write by
+    `server/seasons.ts` and no longer only declared.**
 - `SeasonPayload = {name: SeasonName; theme: ThemeName}` is a closed union. The server returns plain strings.
 
 ### 2.3 Tokens
@@ -407,3 +409,36 @@ The two human gates dominate the elapsed time. The server line (S4 → S7 → S9
 8. **Privacy.** The unauthenticated sign-in page shows the scheduled theme (S11 item 5).
 9. **No base branch.** The PR is blocked until Q3. The work still lands safely as pushed commits on the feature branch.
 10. **Toolchain.** `node_modules` and `client/dist` are missing. S0 must install first. A `bun.lock` change from `bun install` would be an unrelated diff and must not be committed.
+
+## 8. Landed: the strip, and the setting the whole plan was missing
+
+The plan assumed a `season` **module** would answer `SeasonCtx` (S4), and priced it as
+too heavy: a module must bring `nav`, `routes` and `widget` and the full AGENTS.md §2
+checklist, and would appear in the navigation as a feature. None of that is needed to
+choose a theme.
+
+What landed instead, in one commit:
+
+- **`peanuts`, the Sunday strip** — a block with exactly the 38 tokens `halloween`
+  declares and no `--xmas-*` (those belong to Christmas's snow and foil). Newsprint
+  cream, inked outlines, collar red for actions, sky for the second action, Woodstock
+  yellow, hard offset ink shadows. Contrast was chosen by arithmetic against the
+  **deepest** cream, not the top one — and it is the only block in the file that clears
+  4.5 : 1 for accent-on-`--surface-3` (5.49; halloween 3.53, christmas 3.55) and for
+  `--on-accent`-on-`--accent` (4.57; halloween 2.56, christmas 3.25).
+- **`server/seasons.ts` + `house_season`** — one row, a Keeper's choice: `auto` (defer to
+  modules, else Everyday), `off` (Everyday deliberately), or a named season. Precedence is
+  the setting, because a setting is a decision and a module's answer is a date. No `CHECK`
+  on the word, deliberately: a new season must not need a migration. A word a build does
+  not know reads as `auto`, so a rollback is safe.
+- **`PATCH /api/admin/season`** — Keeper-only (anonymous 401, member 403, audited
+  `admin.season.set` with before/after).
+- **The archive carries it** — `season.md`, marker-authoritative. The restore drill caught
+  the first attempt: `house_season` was counted but never written, so generation 1 said
+  `counts ✗` and the family's choice would have been lost by a disaster restore. That is
+  exactly the class of bug the drill exists for.
+
+Still open from this plan: the schedule (S7), the wall repaint (S8), the 13-pair contrast
+report (S1) and `pickles`. §7.7 stands — the id is a trademark word by the user's
+decision for a private house; **no art with characters or logos enters the repo**, and the
+palette mock lives in the ignored `var/`.

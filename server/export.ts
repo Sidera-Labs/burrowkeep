@@ -66,6 +66,26 @@ export function collectExport(db: DB, mods = MODULES, priorDir?: string): Export
 
   for (const m of mods) files.push(...m.exportContent(db, text));
 
+  // The house's season: one row, and it must survive a restore — a family that chose
+  // the strip should not find Everyday after a disaster restore. Machine state in the
+  // marker, the readable line for a person; only written when a Keeper has chosen.
+  const season = db
+    .query<{ choice: string; set_at: string }, []>(
+      'SELECT choice, set_at FROM house_season WHERE id = 1',
+    )
+    .get();
+  if (season) {
+    files.push({
+      path: 'season.md',
+      content:
+        '# The house\'s season\n\n' +
+        'What the whole house wears, chosen by a Keeper. Delete this file to go back to Everyday.\n\n' +
+        `<!-- season: {"choice":"${season.choice.replace(/[^a-z0-9-]/gi, '')}","set_at":${JSON.stringify(season.set_at)}} -->\n` +
+        `- choice: ${season.choice.replace(/[^a-z0-9-]/gi, '')}\n`,
+    });
+  }
+
+
   // The bytes themselves, named by their own sha256 — so a picture in the
   // export can be opened, and proved, without the app. (ISC-73)
   // In sha256 order: the order rows are stored in does not survive a restore,

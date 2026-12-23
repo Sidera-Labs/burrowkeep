@@ -1,9 +1,11 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { mkdtempSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApp } from '../server/app.ts';
 import { COOKIE } from '../server/auth.ts';
+import { collectExport } from '../server/export.ts';
+import { restore } from '../server/restore-drill.ts';
 import { sha256 } from '../server/lib/ids.ts';
 import { seedUsers, userId } from '../server/seed.ts';
 import { seasonChoice, seasonForChoice, setSeasonChoice } from '../server/seasons.ts';
@@ -110,5 +112,50 @@ describe('the house season', () => {
     expect(seasonForChoice('peanuts')).toEqual({ name: 'peanuts', theme: 'peanuts' });
     expect(seasonForChoice('auto')).toBeNull();
     expect(seasonForChoice('off')).toBeNull();
+  });
+
+  test('the choice survives a backup: season.md is written and a restore puts it back', async () => {
+    const { app } = freshApp();
+    setSeasonChoice(app.db, 'peanuts');
+    const files = collectExport(app.db);
+    const season = files.find((file) => file.path === 'season.md');
+    expect(season, 'the archive carries the house season').toBeDefined();
+    expect(season!.content).toContain('<!-- season: {"choice":"peanuts"');
+    // Counted in the archive and written by a file are two different promises: the
+    // restore drill found the first true and the second false, and refused.
+    expect(season!.content).toContain('- choice: peanuts');
+
+    // Write the archive and restore it, exactly as `bun run restore-drill` does.
+    const dir = mkdtempSync(join(tmpdir(), 'burrow-season-archive-'));
+    dirs.push(dir);
+    for (const file of files) {
+      if (typeof file.content !== 'string') continue;
+      const full = join(dir, file.path);
+      mkdirSync(join(full, '..'), { recursive: true });
+      writeFileSync(full, file.content);
+    }
+    const restored = join(dir, 'restored.sqlite');
+    restore(dir, restored, join(dir, 'restored-media'));
+    const back = createApp(restored);
+    expect(seasonChoice(back.db)).toBe('peanuts');
+  });
+
+  test('a season.md with no marker, or a marker naming nothing, refuses the restore', async () => {
+    const { app } = freshApp();
+    const dir = mkdtempSync(join(tmpdir(), 'burrow-season-bad-'));
+    dirs.push(dir);
+    for (const file of collectExport(app.db)) {
+      if (typeof file.content !== 'string') continue;
+      const full = join(dir, file.path);
+      mkdirSync(join(full, '..'), { recursive: true });
+      writeFileSync(full, file.content);
+    }
+    writeFileSync(join(dir, 'season.md'), '# The house\'s season\n\nno marker here\n');
+    expect(() => restore(dir, join(dir, 'r1.sqlite'), join(dir, 'r1-media')))
+      .toThrow(/season\.md has no season marker/);
+
+    writeFileSync(join(dir, 'season.md'), '<!-- season: {"choice":"Peanuts!!"} -->\n');
+    expect(() => restore(dir, join(dir, 'r2.sqlite'), join(dir, 'r2-media')))
+      .toThrow(/names no valid choice/);
   });
 });

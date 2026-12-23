@@ -501,7 +501,8 @@
 
   --ink:        #14161a;   /* India ink */
   --ink-2:      #4b5158;
-  --ink-3:      #6f757c;   /* decoration only, never text */
+  --ink-3:      #686e75;   /* decoration and hairlines; 4.61 on newsprint, the one
+                              token allowed near AA — see THEMES-PLAN §7.1 */
 
   --on-bg:      #f7f2e4;
   --on-bg-2:    #a9c3d8;
