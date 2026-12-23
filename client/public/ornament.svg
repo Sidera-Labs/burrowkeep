@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 200" role="img" aria-label="A beagle asleep">
+  <!-- The strip season's ornament until a keeper drops a picture in var/ornament.* — see
+       server/ornament.ts. An original line drawing: cream fill, inked outline, the black
+       ear and nose, the collar. Partly transparent so it reads as a drawing on the ground
+       rather than a card sitting on top of it. -->
+  <g fill="#f7f2e4" stroke="#2b2f36" stroke-width="4" fill-opacity=".62" stroke-opacity=".92">
+    <path d="M352 108 c20 -20 38 -8 30 10" fill="none" stroke-width="9" stroke-linecap="round"/>
+    <ellipse cx="248" cy="132" rx="104" ry="37" transform="rotate(-3 248 132)"/>
+    <ellipse cx="324" cy="131" rx="34" ry="30" transform="rotate(-8 324 131)"/>
+    <ellipse cx="178" cy="166" rx="19" ry="12"/>
+    <ellipse cx="214" cy="168" rx="19" ry="12"/>
+    <ellipse cx="330" cy="166" rx="19" ry="12"/>
+    <circle cx="112" cy="112" r="38"/>
+    <ellipse cx="72" cy="124" rx="22" ry="15"/>
+  </g>
+  <g fill="#14161a" fill-opacity=".88">
+    <ellipse cx="52" cy="120" rx="10.5" ry="8"/>
+    <ellipse cx="148" cy="140" rx="15" ry="31" transform="rotate(8 148 140)"/>
+  </g>
+  <path d="M94 102 c7 7 14 7 21 0" fill="none" stroke="#2b2f36" stroke-width="5" stroke-linecap="round" stroke-opacity=".9"/>
+  <path d="M150 96 c9 13 10 29 3 44" fill="none" stroke="#a3132a" stroke-width="9" stroke-linecap="round" stroke-opacity=".95"/>
+</svg>

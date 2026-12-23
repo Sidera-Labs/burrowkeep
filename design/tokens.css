@@ -545,11 +545,10 @@
   --wash:        rgba(217,165,33,.16);
   --parch-stain: rgba(122,96,30,.08);
 
-  /* Snoopy, asleep, in the corner of the wall: baked into a data URI with the theme's own
-     colours and its own partial opacities, because a background layer cannot
-     read a var() inside an SVG and a ghost of a two-tone drawing needs the ink
-     outline to survive the fade. */
-  --wall-ornament: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 460 200'%3E%3Cg fill='%23f7f2e4' stroke='%232b2f36' stroke-width='4' fill-opacity='.62' stroke-opacity='.92'%3E%3Cpath d='M352 108 c20 -20 38 -8 30 10' fill='none' stroke-width='9' stroke-linecap='round'/%3E%3Cellipse cx='248' cy='132' rx='104' ry='37' transform='rotate(-3 248 132)'/%3E%3Cellipse cx='324' cy='131' rx='34' ry='30' transform='rotate(-8 324 131)'/%3E%3Cellipse cx='178' cy='166' rx='19' ry='12'/%3E%3Cellipse cx='214' cy='168' rx='19' ry='12'/%3E%3Cellipse cx='330' cy='166' rx='19' ry='12'/%3E%3Ccircle cx='112' cy='112' r='38'/%3E%3Cellipse cx='72' cy='124' rx='22' ry='15'/%3E%3C/g%3E%3Cg fill='%2314161a' fill-opacity='.88'%3E%3Cellipse cx='52' cy='120' rx='10.5' ry='8'/%3E%3Cellipse cx='148' cy='140' rx='15' ry='31' transform='rotate(8 148 140)'/%3E%3C/g%3E%3Cpath d='M94 102 c7 7 14 7 21 0' fill='none' stroke='%232b2f36' stroke-width='5' stroke-linecap='round' stroke-opacity='.9'/%3E%3Cpath d='M150 96 c9 13 10 29 3 44' fill='none' stroke='%23a3132a' stroke-width='9' stroke-linecap='round' stroke-opacity='.95'/%3E%3C/svg%3E");
+  /* The house's picture, in the corner of the wall. A route, not a string: the keeper
+     replaces var/ornament.png and the house wears their drawing from the next request
+     (server/ornament.ts), with the strip's built-in line drawing as the fallback. */
+  --wall-ornament: url("/api/ornament");
 }
 
 /* ============================================================

@@ -6,6 +6,7 @@ import { readRequestBody, type JsonBodyOptions } from './lib/request-body.ts';
 import type { DB } from './db.ts';
 import { openDb, defaultDbPath } from './db.ts';
 import { seasonChoice, seasonForChoice } from './seasons.ts';
+import { houseOrnament } from './ornament.ts';
 import { sha256 } from './lib/ids.ts';
 import { allMigrations, MODULES, navigation } from './modules/index.ts';
 import { audit, recentAudit } from './audit.ts';
@@ -225,6 +226,27 @@ async function handle(
   const path = url.pathname;
 
   try {
+    if (path === '/api/ornament' && (req.method === 'GET' || req.method === 'HEAD')) {
+      // The theme's picture, if the house has one: a file a keeper drops in, else the
+      // strip's built-in drawing (server/ornament.ts). Unauthenticated on purpose — it is
+      // decoration already visible to anyone who can load the page — and it never takes a
+      // path from the caller, so there is nothing to traverse.
+      const picture = houseOrnament(join(import.meta.dir, '..', 'var'), join(CLIENT_DIST, 'ornament.svg'));
+      if (!picture) throw notFound();
+      if (req.headers.get('if-none-match') === picture.etag) {
+        return new Response(null, { status: 304, headers: { etag: picture.etag } });
+      }
+      return new Response(new Blob([new Uint8Array(picture.bytes)], { type: picture.type }), {
+        headers: {
+          'content-type': picture.type,
+          etag: picture.etag,
+          // A minute, not a year: the keeper can replace the picture whenever they like.
+          'cache-control': 'public, max-age=60',
+          'x-content-type-options': 'nosniff',
+        },
+      });
+    }
+
     if (path === '/healthz' && (req.method === 'GET' || req.method === 'HEAD')) {
       // A fingerprint, not a path: `reset-family` refuses to rewrite a database a live
       // server is holding, and a bare "something answers on this port" also refused when
