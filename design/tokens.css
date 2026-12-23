@@ -483,6 +483,63 @@
   --xmas-keyline:     rgba(246,201,90,.9);
 }
 
+/* ---------------- PEANUTS · the Sunday strip ----------------
+   The strip's own grammar: inked outlines on newsprint, Snoopy's collar red for
+   anything that acts, Woodstock's yellow for the small bright things, and a deep
+   Saturday-evening sky behind it all. The collar is taken darker than the real
+   thing so it clears 4.5 : 1 on the deepest cream, not only the top one. */
+:root[data-theme="peanuts"] {
+  --bg:         #16283c;   /* the strip's sky, after supper */
+  --bg-2:       #101c2b;
+
+  --surface:    #f7f2e4;   /* newsprint */
+  --surface-2:  #eee8d6;
+  --surface-3:  #e0d8bf;
+
+  --line:       #2b2f36;   /* an inked outline, not a coloured rule */
+  --line-soft:  #b9b3a2;
+
+  --ink:        #14161a;   /* India ink */
+  --ink-2:      #4b5158;
+  --ink-3:      #6f757c;   /* decoration only, never text */
+
+  --on-bg:      #f7f2e4;
+  --on-bg-2:    #a9c3d8;
+  --on-bg-3:    #7f97ab;
+  --on-accent:  #ffb3a7;   /* the collar, seen against the dark ground */
+  --on-ok:      #a8d5a2;
+
+  --accent:     #a3132a;   /* Snoopy's collar: actions, counts, CTA */
+  --accent-ink: #7d0f20;
+  --accent-2:   #1f5f8b;   /* the sky, for the second action */
+  --gold:       #d9a521;   /* Woodstock */
+  --gold-ink:   #6f5308;
+  --disabled-bg: #e0d8bf;
+  --disabled-ink: #4b5158;
+  --disabled-line: #6f5308;
+
+  /* The Calendar — the same two feeds in ink and collar red, each card ink darker
+     than its marker so it clears 4.5 : 1 on the deepest cream (--surface-3). */
+  --cal-family:    #1f5f8b;
+  --cal-work:      #7d0f20;
+  --cal-today:     #7d0f20;
+  --on-cal-family: #bcd9f0;
+  --on-cal-work:   #ffb3a7;
+  --on-cal-today:  #ffb3a7;
+
+  --glow:       rgba(217,165,33,.24);
+  --glow-2:     rgba(163,19,42,.22);
+  --backdrop:   rgba(22,40,60,.80);
+  --shadow:     5px 5px 0 rgba(10,20,30,.55);   /* a hard ink shadow */
+  --shadow-sm:  2px 2px 0 rgba(10,20,30,.55);
+
+  /* Marauder's Map */
+  --candle:      #d9a521;
+  --candle-halo: rgba(217,165,33,.30);
+  --wash:        rgba(217,165,33,.16);
+  --parch-stain: rgba(122,96,30,.08);
+}
+
 /* ============================================================
    CONTRACT FOR PHASE 1
 

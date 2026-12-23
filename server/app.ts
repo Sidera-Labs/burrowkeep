@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path';
 import { readRequestBody, type JsonBodyOptions } from './lib/request-body.ts';
 import type { DB } from './db.ts';
 import { openDb, defaultDbPath } from './db.ts';
+import { seasonChoice, seasonForChoice } from './seasons.ts';
 import { sha256 } from './lib/ids.ts';
 import { allMigrations, MODULES, navigation } from './modules/index.ts';
 import { audit, recentAudit } from './audit.ts';
@@ -91,6 +92,11 @@ export function houseSeason(
   viewer: Omit<SeasonCtx, 'db'>,
   mods: readonly BurrowModule[] = MODULES,
 ): HouseSeason {
+  // A Keeper's choice is a decision; a module's answer is a date. The setting therefore
+  // goes first, and `auto`/`off` fall through to the modules (which, in a starter
+  // install, answer nothing — so `auto` is Everyday and `off` says so out loud).
+  const chosen = seasonForChoice(seasonChoice(db));
+  if (chosen) return chosen;
   for (const m of mods) {
     const answer = m.season?.({ db, ...viewer });
     if (!answer) continue;

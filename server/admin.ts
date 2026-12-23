@@ -27,6 +27,8 @@ import {
   type UserPatch,
 } from './auth.ts';
 import { aiImageUsage } from './ai.ts';
+import { seasonChoice, seasonForChoice, setSeasonChoice } from './seasons.ts';
+import { SEASON_CHOICES, BASE_SEASON } from '../shared/christmas.ts';
 import { badRequest, forbidden, matchPath, notFound } from './lib/http.ts';
 import { now } from './lib/ids.ts';
 import { MODULES } from './modules/index.ts';
@@ -438,6 +440,13 @@ function imageDailyCap(value: unknown): number {
   return value as number;
 }
 
+/** What the Keeper's season control reads: the choice, and what the house wears now. */
+function seasonSetting(db: DB) {
+  const choice = seasonChoice(db);
+  const season = seasonForChoice(choice) ?? BASE_SEASON;
+  return { choice, choices: SEASON_CHOICES, season };
+}
+
 function illuminatorSettings(db: DB, actor: Actor) {
   const at = new Date();
   const image_daily_cap = aiImageUsage(db, actor, at).cap;
@@ -488,6 +497,19 @@ export async function handleAdmin(
 
   if (sub === '/people' && req.method === 'GET') {
     return listUsers(db).map((user) => adminPerson(db, user));
+  }
+
+  if (sub === '/season' && req.method === 'GET') {
+    return seasonSetting(db);
+  }
+
+  if (sub === '/season' && req.method === 'PATCH') {
+    const input = await body<Record<string, unknown>>();
+    const before = seasonChoice(db);
+    const after = setSeasonChoice(db, input?.choice);
+    // The house wears this: worth an audit row naming what changed.
+    audit(db, actor, 'admin.season.set', 'season', { before, after });
+    return seasonSetting(db);
   }
 
   if (sub === '/illuminator' && req.method === 'GET') {

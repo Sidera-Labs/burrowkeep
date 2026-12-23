@@ -5,15 +5,15 @@
  * works without the seasonal Christmas module.
  */
 
-export const SEASON_NAMES = ['base', 'halloween', 'christmas'] as const;
+export const SEASON_NAMES = ['base', 'halloween', 'christmas', 'peanuts'] as const;
 export type SeasonName = (typeof SEASON_NAMES)[number];
 export const SEASON_THEMES = SEASON_NAMES;
 export type SeasonTheme = SeasonName;
 
-export const THEME_NAMES = ['base', 'halloween', 'christmas', 'christmas-evergreen', 'christmas-gingerbread'] as const;
+export const THEME_NAMES = ['base', 'halloween', 'christmas', 'christmas-evergreen', 'christmas-gingerbread', 'peanuts'] as const;
 export type ThemeName = (typeof THEME_NAMES)[number];
 
-export const SEASON_CHOICES = ['auto', 'off', 'christmas', 'halloween'] as const;
+export const SEASON_CHOICES = ['auto', 'off', 'christmas', 'halloween', 'peanuts'] as const;
 export type SeasonChoice = (typeof SEASON_CHOICES)[number];
 
 export const LOOKS = [
