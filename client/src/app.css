@@ -39,6 +39,15 @@ body {
   position: relative;
   min-height: 100%;
   background-color: var(--bg);
+  /* The theme's ornament, if it names one: a background layer, so a season can show a
+     picture without a component knowing what a season is. `none` for every theme but the
+     strip, and the layer simply paints nothing there. Pinned to the corner of the page
+     rather than the stage: the wall's cards cover its whole ground, so this is for the
+     sign-in page and the phone and desk screens, where there is air. */
+  background-image: var(--wall-ornament);
+  background-repeat: no-repeat;
+  background-position: right 2vw bottom 0;
+  background-size: auto 40vh;
   color: var(--ink);
   /* clip, not hidden: overflow-x hidden makes .app a scroll context, which
      silently kills position:sticky on the menu — measured, not theoretical.

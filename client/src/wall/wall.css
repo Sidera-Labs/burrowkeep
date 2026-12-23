@@ -55,14 +55,18 @@ html.wall-doc #root { height: 100%; overflow: hidden; }
   -webkit-touch-callout: none;
   background-color: var(--bg);
   background-image:
+    var(--wall-ornament),
     radial-gradient(circle at 12% 18%, var(--wall-speck-1) 0 2px, transparent 3px),
     radial-gradient(circle at 70% 60%, var(--wall-speck-2) 0 3px, transparent 4px),
     radial-gradient(circle at 40% 85%, var(--wall-speck-3) 0 2px, transparent 3px),
     repeating-linear-gradient(45deg, color-mix(in srgb, var(--line) 4.5%, transparent) 0 2px, transparent 2px 26px),
     repeating-linear-gradient(-45deg, color-mix(in srgb, var(--line) 4.5%, transparent) 0 2px, transparent 2px 26px),
     radial-gradient(ellipse at 50% 0%, oklch(from var(--bg) calc(l + .05) c h) 0%, var(--bg) 45%, var(--bg-2) 100%);
-  background-size: 190px 170px, 260px 230px, 150px 210px, auto, auto, auto;
-  background-position: 0 0, 40px 60px, 90px 20px, 0 0, 0 0, 0 0;
+  /* The first layer is whatever ornament the theme names (`none` for most), pinned to the
+     corner of the stage at a width that reads on a 1920 wall without touching a card. */
+  background-size: auto 30vh, 190px 170px, 260px 230px, 150px 210px, auto, auto, auto;
+  background-position: right -1vw bottom -3vh, 0 0, 40px 60px, 90px 20px, 0 0, 0 0, 0 0;
+  background-repeat: no-repeat, repeat, repeat, repeat, repeat, repeat, repeat;
 }
 /* The shell's warm pool of light belongs to the phone and desk screens. */
 .app.panel.wall::after { content: none; }
